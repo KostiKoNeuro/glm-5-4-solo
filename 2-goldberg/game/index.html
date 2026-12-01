@@ -1,0 +1,1157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Hamster Alarm — a Rube Goldberg wake-up call</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;800;900&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/matter-js@0.20.0/build/matter.min.js"></script>
+<style>
+  :root {
+    --navy: #141b33; --navy2: #1c2547; --cream: #fff6e5; --cream2: #f3e6cc; --ink: #1d2340;
+    --red: #e53935; --red2: #b71c1c; --yellow: #ffca28; --teal: #26a69a; --steel: #cfd8dc;
+    --font-display: 'Fredoka', 'Segoe UI', system-ui, sans-serif;
+    --font-body: 'Nunito', 'Segoe UI', system-ui, sans-serif;
+  }
+  html, body { margin: 0; height: 100%; background: radial-gradient(1200px 800px at 50% 40%, #1f2a52 0%, var(--navy) 70%); overflow: hidden; font-family: var(--font-body); }
+  #stage { position: absolute; width: 1920px; height: 1080px; transform-origin: 0 0; }
+  #cv { display: block; width: 1920px; height: 1080px; }
+  #ui { position: absolute; inset: 0; pointer-events: none; }
+  #ui button { pointer-events: auto; }
+
+  /* ---------- header ---------- */
+  #header { position: absolute; left: 0; top: 0; width: 1920px; height: 86px; display: flex; align-items: center; gap: 18px; padding: 0 22px; box-sizing: border-box; }
+  .plaque { background: linear-gradient(180deg, #fff9ee, #f1e3c8); color: var(--ink); border: 3px solid #c9a96b; border-radius: 14px; padding: 6px 16px 7px; box-shadow: 0 6px 18px rgba(0,0,0,0.35), inset 0 1px 0 #fff; display: flex; flex-direction: column; justify-content: center; min-width: 470px; }
+  .plaque .kicker { font: 800 11px/1 var(--font-body); letter-spacing: 2.5px; color: #8a6a2f; text-transform: uppercase; }
+  .plaque h1 { margin: 1px 0 0; font: 700 30px/1 var(--font-display); letter-spacing: 0.5px; color: var(--ink); }
+  .plaque h1 span { color: var(--red); }
+  .plaque .sub { font: 700 11.5px/1.2 var(--font-body); color: #5b5040; margin-top: 3px; }
+
+  #tracker { flex: 1; display: flex; justify-content: center; align-items: flex-start; gap: 0; padding-top: 6px; }
+  .step { width: 70px; display: flex; flex-direction: column; align-items: center; position: relative; }
+  .step::before { content: ''; position: absolute; top: 14px; left: -35px; width: 70px; height: 3px; background: rgba(255,255,255,0.18); }
+  .step:first-child::before { display: none; }
+  .step .dot { width: 30px; height: 30px; border-radius: 50%; background: #263258; border: 3px solid #4a5680; color: #aeb8d8; font: 700 13px/24px var(--font-display); text-align: center; box-sizing: border-box; transition: background 0.2s, border-color 0.2s, color 0.2s, transform 0.2s; position: relative; z-index: 1; }
+  .step .lbl { margin-top: 4px; font: 800 9.5px/1 var(--font-body); letter-spacing: 0.3px; color: #8f9bbd; text-transform: uppercase; white-space: nowrap; }
+  .step.done .dot { background: var(--yellow); border-color: #ffe082; color: var(--ink); transform: scale(1.12); box-shadow: 0 0 14px rgba(255,202,40,0.55); }
+  .step.done .lbl { color: #ffe082; }
+  .step.now .dot { animation: pulse 0.8s ease-in-out infinite; border-color: #ff8a80; }
+  .step.bell .dot { font-size: 11px; }
+  @keyframes pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.18); } }
+
+  #controls { display: flex; align-items: center; gap: 14px; }
+  .bigbtn { background: none; border: 0; padding: 0; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px; font-family: var(--font-display); }
+  .bigbtn .dome { width: 74px; height: 74px; border-radius: 50%; background: radial-gradient(circle at 36% 30%, #ff8a80 0%, #ef5350 25%, #c62828 60%, #8e0000 100%); border: 9px solid #b0bec5; box-shadow: 0 8px 0 #607d8b, 0 14px 24px rgba(0,0,0,0.45), inset 0 -8px 14px rgba(0,0,0,0.35), inset 0 6px 10px rgba(255,255,255,0.35); transition: transform 0.08s, filter 0.2s; }
+  .bigbtn:hover .dome { filter: brightness(1.12); }
+  .bigbtn:active .dome { transform: translateY(6px); box-shadow: 0 2px 0 #607d8b, 0 6px 12px rgba(0,0,0,0.45), inset 0 -8px 14px rgba(0,0,0,0.35), inset 0 6px 10px rgba(255,255,255,0.35); }
+  .bigbtn .cap { font: 700 15px/1 var(--font-display); color: var(--cream); letter-spacing: 1.2px; text-transform: uppercase; }
+  .bigbtn.idle .dome, .bigbtn.done .dome { animation: glow 1.6s ease-in-out infinite; }
+  @keyframes glow { 0%,100% { box-shadow: 0 8px 0 #607d8b, 0 14px 24px rgba(0,0,0,0.45), 0 0 0 0 rgba(255,83,80,0.0), inset 0 -8px 14px rgba(0,0,0,0.35), inset 0 6px 10px rgba(255,255,255,0.35); } 50% { box-shadow: 0 8px 0 #607d8b, 0 14px 24px rgba(0,0,0,0.45), 0 0 0 16px rgba(255,83,80,0.0), inset 0 -8px 14px rgba(0,0,0,0.35), inset 0 6px 10px rgba(255,255,255,0.35); } }
+  .bigbtn.running { cursor: default; }
+  .bigbtn.running .dome { filter: saturate(0.35) brightness(0.7); }
+  .bigbtn.running .cap { color: #8f9bbd; }
+  .ghost { font: 700 14px/1 var(--font-display); letter-spacing: 1px; text-transform: uppercase; color: var(--cream); background: rgba(255,255,255,0.08); border: 2px solid rgba(255,255,255,0.35); border-radius: 999px; padding: 11px 16px; cursor: pointer; transition: background 0.15s, transform 0.08s; }
+  .ghost:hover { background: rgba(255,255,255,0.18); }
+  .ghost:active { transform: scale(0.96); }
+  .ghost.muted { color: #8f9bbd; border-color: rgba(255,255,255,0.2); }
+
+  /* ---------- status + banner ---------- */
+  #status { position: absolute; left: 16px; bottom: 12px; font: 800 13px/1.3 var(--font-body); color: #aeb8d8; letter-spacing: 0.3px; background: rgba(10,14,30,0.72); padding: 7px 12px; border-radius: 10px; }
+  #status b { color: var(--cream); }
+  #note { position: absolute; right: 16px; bottom: 12px; font: 800 12px/1.3 var(--font-body); color: #8f9bbd; text-align: right; background: rgba(10,14,30,0.72); padding: 7px 12px; border-radius: 10px; }
+
+  #banner { position: absolute; left: 50%; top: 104px; transform: translateX(-50%) scale(0.6); opacity: 0; background: linear-gradient(180deg, #fff9ee, #f4e7cf); color: var(--ink); border: 5px solid #c9a96b; border-radius: 22px; padding: 16px 34px 18px; text-align: center; box-shadow: 0 18px 40px rgba(0,0,0,0.45), inset 0 1px 0 #fff; transition: transform 0.45s cubic-bezier(0.2, 1.4, 0.4, 1), opacity 0.3s; pointer-events: none; }
+  #banner.show { transform: translateX(-50%) scale(1); opacity: 1; }
+  #banner h2 { margin: 0; font: 700 52px/1 var(--font-display); color: var(--red); letter-spacing: 1px; }
+  #banner .line { margin-top: 8px; font: 800 16px/1.3 var(--font-body); color: #3b3222; }
+  #banner .fact { margin-top: 8px; font: 700 13px/1.3 var(--font-body); color: #7a6a4a; font-style: italic; }
+  #banner .again { margin-top: 10px; font: 700 13px/1 var(--font-display); letter-spacing: 1px; color: var(--ink); text-transform: uppercase; }
+  #banner .again span { display: inline-block; width: 14px; height: 14px; border-radius: 50%; background: var(--red); border: 2px solid #b0bec5; vertical-align: -2px; margin-right: 6px; }
+
+  #fatal { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); background: var(--cream); color: var(--ink); padding: 24px 30px; border-radius: 16px; font: 700 18px/1.4 var(--font-body); max-width: 600px; text-align: center; display: none; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="cv" width="1920" height="1080"></canvas>
+  <div id="ui">
+    <div id="header">
+      <div class="plaque">
+        <div class="kicker">Exhibit No. 12 · Hands-on</div>
+        <h1>THE <span>HAMSTER</span> ALARM</h1>
+        <div class="sub">A Rube Goldberg wake-up call in 12 steps. Real physics. One very sleepy hamster.</div>
+      </div>
+      <div id="tracker"></div>
+      <div id="controls">
+        <button id="btnStart" class="bigbtn idle" title="Start (Space)"><div class="dome"></div><div class="cap">Wake him up</div></button>
+        <button id="btnReset" class="ghost" title="Reset (R)">Reset</button>
+        <button id="btnMute" class="ghost" title="Sound (M)">Sound on</button>
+      </div>
+    </div>
+    <div id="status"><b>Ready.</b> Press the red button to start the machine.</div>
+    <div id="note">Please press the button one at a time.<br>The hamster disagrees, but science must go on.</div>
+    <div id="banner">
+      <h2>HE'S AWAKE!</h2>
+      <div class="line" id="bannerLine"></div>
+      <div class="fact" id="bannerFact"></div>
+      <div class="again"><span></span>Press the red button to wake him again</div>
+    </div>
+    <div id="fatal"></div>
+  </div>
+</div>
+
+<script id="machine-code">
+(function (root) {
+  'use strict';
+  // Fixed-step, fully deterministic physics. STEP_MS is the only timestep ever passed to Engine.update,
+  // so the trajectory is identical on 30/60/144 Hz displays and in the headless test harness.
+  var STEP_MS = 1000 / 60;
+  var W = 1920, H = 1080;
+  var STAGES = [
+    { id: 'release',    name: 'The Red Button' },
+    { id: 'ramp',       name: 'The Launch Ramp' },
+    { id: 'ballreturn', name: 'The Drawbridge' },
+    { id: 'dominoes',   name: 'Domino Rally' },
+    { id: 'tee',        name: 'The Tee' },
+    { id: 'drop',       name: 'The Big Drop' },
+    { id: 'bridge',     name: 'The Collapsing Bridge' },
+    { id: 'xylophone',  name: 'The Xylophone' },
+    { id: 'halfpipe',   name: 'The Half-pipe' },
+    { id: 'library',    name: 'The Library' },
+    { id: 'clapper',    name: 'The Clapper' },
+    { id: 'bell',       name: 'THE BELL' }
+  ];
+
+  function build(Matter, opts) {
+    opts = opts || {};
+    var Engine = Matter.Engine, Bodies = Matter.Bodies, Body = Matter.Body,
+        Composite = Matter.Composite, Constraint = Matter.Constraint, Events = Matter.Events, Vector = Matter.Vector;
+    var rng = opts.rng || function () { return 0; };
+    function jit(a) { return a * rng(); }
+
+    var engine = Engine.create({ enableSleeping: false });
+    engine.gravity.y = 1; engine.gravity.scale = 0.001;
+    engine.positionIterations = 10; engine.velocityIterations = 8; engine.constraintIterations = 4;
+    var world = engine.world;
+
+    var bodies = [];
+    var B = {};
+    function tag(body, kind, extra) {
+      body.game = Object.assign({ kind: kind }, extra || {});
+      bodies.push(body);
+      return body;
+    }
+    function pin(body, x, y) {
+      var c = Constraint.create({ pointA: { x: x, y: y }, bodyB: body,
+        pointB: { x: x - body.position.x, y: y - body.position.y }, length: 0, stiffness: 1 });
+      Composite.add(world, c);
+      return c;
+    }
+    var STATIC = { isStatic: true, friction: 0.9, frictionStatic: 1.0, restitution: 0 };
+    function box(x, y, w, h, kind, extra) { var b = Bodies.rectangle(x, y, w, h, STATIC); tag(b, kind || 'wood', Object.assign({ w: w, h: h }, extra)); return b; }
+    // straight board whose TOP surface runs from (x1,y1) to (x2,y2); thickness t lies below the surface
+    function plank(x1, y1, x2, y2, t, kind, extra) {
+      var dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy), ang = Math.atan2(dy, dx);
+      var nx = -Math.sin(ang), ny = Math.cos(ang);
+      if (ny < 0) { nx = -nx; ny = -ny; }
+      var b = Bodies.rectangle((x1 + x2) / 2 + nx * t / 2, (y1 + y2) / 2 + ny * t / 2, len, t,
+        Object.assign({ angle: ang }, STATIC));
+      tag(b, kind || 'wood', Object.assign({ w: len, h: t }, extra));
+      return b;
+    }
+    function arc(cx, cy, r, a0, a1, n, t, kind) {
+      var out = [];
+      for (var i = 0; i < n; i++) {
+        var b0 = a0 + (a1 - a0) * i / n, b1 = a0 + (a1 - a0) * (i + 1) / n, bm = (b0 + b1) / 2;
+        var rc = r + t / 2, half = rc * Math.sin((b1 - b0) / 2) * 1.04;
+        var b = Bodies.rectangle(cx + rc * Math.cos(bm), cy + rc * Math.sin(bm), half * 2, t,
+          Object.assign({ angle: bm + Math.PI / 2 }, STATIC));
+        tag(b, kind || 'wood', { arc: { cx: cx, cy: cy, r: r, a0: b0, a1: b1, t: t } });
+        out.push(b);
+      }
+      return out;
+    }
+    function onPolyline(pts, x, r) {
+      for (var i = 0; i < pts.length - 1; i++) {
+        var a = pts[i], b = pts[i + 1];
+        if (x >= a[0] && x <= b[0]) {
+          var ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
+          var y = a[1] + (x - a[0]) * (b[1] - a[1]) / (b[0] - a[0]);
+          return { x: x + r * Math.sin(ang), y: y - r * Math.cos(ang), ang: ang };
+        }
+      }
+      return null;
+    }
+    // Balls are frictionless sliders (marble on glass): no slip losses, no stalls. The renderer spins them by distance.
+    var SLIDER = { friction: 0, frictionStatic: 0, restitution: 0, frictionAir: 0.0005 };
+
+    var i, k;
+    // ---------------- static world ----------------
+    box(270, 432, 460, 24, 'shelf');       // base under the ball shelf x 40..500, top 420
+    box(666.5, 510, 20, 140, 'wall');       // pit near wall x 656.5..676.5
+    box(825, 512, 10, 264, 'wall');         // pit far wall / step face x 820..830
+    box(805, 592, 230, 24, 'shelf');        // pit floor top 580
+    box(1116.5, 402, 593, 24, 'shelf');     // domino shelf x 820..1413, top 390
+    box(835, 380, 30, 20, 'pedestal');      // first domino pedestal, top 370
+    box(644, 268, 8, 8, 'latch');           // the drawbridge leans back on this until struck
+
+    var rampPts = [[40, 110], [505, 413]];
+    plank(rampPts[0][0], rampPts[0][1], rampPts[1][0], rampPts[1][1], 18, 'ramp');
+    plank(505, 413, 676.5, 420, 18, 'shelf');          // run-out with a 2 deg slope toward the pit
+
+    // ramp A: catcher in the shaft + slope to the bridge
+    plank(1413, 690, 1900, 470, 18, 'ramp');
+    plank(1180, 722, 1413, 690, 18, 'ramp');
+    box(1172, 744, 24, 20, 'wall');         // bridge support, top 734
+    plank(1000, 812, 720, 840, 18, 'ramp'); // continuation under the bridge overhang
+
+    for (k = 0; k < 6; k++) {               // xylophone staircase (floating bars)
+      var xr = 720 - 60 * k, xl = xr - 60, ytop = 843 + 5 * k;
+      box((xl + xr) / 2, ytop + 10, 60, 20, 'xylo', { index: k, note: k });
+    }
+    plank(360, 868, 325, 905, 18, 'ramp');            // ski: steep exit into the half-pipe trough
+    arc(270, 793, 250, Math.PI / 2, Math.PI, 16, 16, 'pipe');  // half-pipe (bottom at y=1043)
+    box(10, 396.5, 20, 793, 'wall');         // left wall
+    box(1240, 1062, 1360, 24, 'ground');    // ground x 560..1920, top 1050
+    plank(262, 1043, 560, 1050, 22, 'ground');           // gentle run-out from the half-pipe (1.4 deg downhill)
+    box(1910, 525, 20, 1050, 'wall');       // right wall
+    box(1540, 730, 680, 16, 'roof');        // cage roof x 1200..1880, y 722..738
+
+    box(740, 1035, 30, 30, 'pedestal');     // first book pedestal x 725..755, top 1020
+
+    // ---------------- stage 1-2: bowling ball on the launch ramp ----------------
+    var bp = onPolyline(rampPts, 110, 34);
+    var ball = tag(Bodies.circle(bp.x, bp.y, 34, Object.assign({ density: 0.004 }, SLIDER)), 'ball');
+    var dirx = Math.cos(bp.ang), diry = Math.sin(bp.ang), upx = Math.sin(bp.ang), upy = -Math.cos(bp.ang);
+    var pinBody = Bodies.rectangle(bp.x + 41 * dirx - 4 * upx, bp.y + 41 * diry - 4 * upy, 14, 56,
+      Object.assign({ angle: bp.ang }, STATIC));
+    tag(pinBody, 'pin', { w: 14, h: 56 });
+
+    // ---------------- stage 3: the drawbridge - a tall plank hinged at the pit's edge, leaning back on a latch ----------------
+    var drawbridge = tag(Bodies.rectangle(676.5 + 100 * Math.sin(-0.1047), 420 - 100 * Math.cos(0.1047) - 1, 13, 200,
+      { density: 0.0012, friction: 0.9, frictionStatic: 1, restitution: 0.9, frictionAir: 0.002, angle: -0.1047 }), 'domino', { index: -1, w: 13, h: 200 });
+    pin(drawbridge, 676.5, 419);
+
+    // ---------------- stage 4: dominoes (thin, tight, bouncy: a brisk wave) ----------------
+    var TIPPER = { density: 0.001, friction: 0.8, frictionStatic: 1, restitution: 0.9, frictionAir: 0.002 };
+    function row(spec, x0, bases, kind) {   // spec: heights; spacing = 0.5*h(prev) centre-to-centre, thickness 0.07*h
+      var out = [], x = x0, prevH = 0, prevW = 0;
+      spec.forEach(function (h, n) {
+        var w = 0.07 * h, base = bases[n];
+        if (n > 0) x += 0.5 * prevH + (prevW + w) / 2;
+        out.push(tag(Bodies.rectangle(x, base - h / 2, w, h, TIPPER), kind, { index: n, w: w, h: h }));
+        prevH = h; prevW = w;
+      });
+      return out;
+    }
+    var domH = [120, 134, 150, 169, 189];
+    var domBases = [370, 390, 390, 390, 390];
+    var domRow = row(domH, 835, domBases, 'domino');
+    // first domino sits on a pedestal 16px above the shelf: give it a little extra room to the next
+    Body.translate(domRow[1], { x: 14, y: 0 }); Body.translate(domRow[2], { x: 14, y: 0 }); Body.translate(domRow[3], { x: 14, y: 0 }); Body.translate(domRow[4], { x: 14, y: 0 });
+    B.dominoes = domRow;
+
+    // ---------------- stage 5: short static tee just past the mega domino's flat reach ----------------
+    // the mega domino's top corner punches the boulder early in its fall; the boulder is shoved off the shelf into the shaft
+    var teeX = 1384.5, postH = 22;
+    box(teeX, 390 - postH / 2, 14, postH, 'tee');     // short tee x 1377.5..1391.5, top 368
+    var boulder = tag(Bodies.circle(teeX, 390 - postH - 22, 22, Object.assign({ density: 0.0015 }, SLIDER)), 'boulder');
+
+    // ---------------- stage 7: collapsing bridge (a free plank balanced on a fulcrum with an overhang) ----------------
+    var brX1 = 880, brY1 = 722, brX2 = 1176, brY2 = 722, brT = 12;   // 4px gap to the ramp so the free end can never jam
+    var brAng = Math.atan2(brY2 - brY1, brX2 - brX1);
+    var brNx = -Math.sin(brAng), brNy = Math.cos(brAng);              // points down into the board
+    var brCX = (brX1 + brX2) / 2 + brNx * brT / 2, brCY = (brY1 + brY2) / 2 + brNy * brT / 2;
+    var bridge = tag(Bodies.rectangle(brCX, brCY, Math.hypot(brX2 - brX1, brY2 - brY1), brT, { angle: brAng, density: 0.0006, friction: 0.5, restitution: 0.02 }), 'bridge', { w: brX2 - brX1, h: brT });
+    var fulX = brCX - 2;                                              // fulcrum just left of the board's centre of mass: a tiny restoring torque
+    box(fulX, brCY + brT / 2 + (fulX - brCX) * Math.tan(brAng) + 7, 16, 14, 'fulcrum');
+
+    // ---------------- stage 10: library ----------------
+    // a heavy dictionary stops the boulder dead, then topples onto the first (tiny) book
+    var dictionary = tag(Bodies.rectangle(620, 970, 20, 160, { density: 0.0003, friction: 0.9, frictionStatic: 1, restitution: 0, frictionAir: 0.002 }), 'book', { index: -1, w: 20, h: 160 });
+    var bookH = [55, 63, 73, 84, 97, 111, 128, 147, 169];
+    var bookBases = [1020, 1050, 1050, 1050, 1050, 1050, 1050, 1050, 1050];
+    B.books = row(bookH, 740, bookBases, 'book');
+    Body.setDensity(B.books[0], 0.002);
+    Body.translate(B.books[1], { x: 10, y: 0 }); Body.translate(B.books[2], { x: 10, y: 0 }); Body.translate(B.books[3], { x: 10, y: 0 }); Body.translate(B.books[4], { x: 10, y: 0 });
+    Body.translate(B.books[5], { x: 10, y: 0 }); Body.translate(B.books[6], { x: 10, y: 0 }); Body.translate(B.books[7], { x: 10, y: 0 }); Body.translate(B.books[8], { x: 10, y: 0 });
+
+    // ---------------- stage 11: hanging clapper (pendulum head) ----------------
+    var clapper = tag(Bodies.circle(1262, 958, 16, { density: 0.0006, friction: 0.2, restitution: 0.4, frictionAir: 0.003 }), 'clapper');
+    Composite.add(world, Constraint.create({ pointA: { x: 1262, y: 738 }, bodyB: clapper, pointB: { x: 0, y: -16 }, length: 204, stiffness: 1 }));
+
+    // ---------------- stage 12: bell + sign ----------------
+    var bell = tag(Bodies.circle(1335, 940, 40, { density: 0.00006, friction: 0.2, restitution: 0.3, frictionAir: 0.003 }), 'bell');
+    Composite.add(world, Constraint.create({ pointA: { x: 1335, y: 738 }, bodyB: bell, pointB: { x: 0, y: -40 }, length: 162, stiffness: 1 }));
+    var sign = tag(Bodies.rectangle(1650, 822, 96, 40, { density: 0.0005, friction: 0.3 }), 'sign', { w: 96, h: 40 });
+    Composite.add(world, Constraint.create({ pointA: { x: 1650, y: 738 }, bodyB: sign, pointB: { x: 0, y: -20 }, length: 64, stiffness: 1 }));
+
+    Composite.add(world, bodies);
+
+    // optional perturbation for robustness testing
+    if (opts.jitter) {
+      [ball, drawbridge, boulder, bridge, sign, clapper, dictionary].concat(B.dominoes, B.books).forEach(function (b) {
+        Body.translate(b, { x: jit(opts.jitter), y: jit(opts.jitter) });
+        Body.setAngle(b, b.angle + jit(opts.jitter * 0.004));
+      });
+    }
+
+    // ---------------- stage tracking ----------------
+    var fired = {}, times = {}, listeners = [], started = false, S = { rings: 0, xyloNotes: 0 };
+    function fire(id, t) { if (!fired[id]) { fired[id] = true; times[id] = t; } }
+    function top(b) { return b.parent || b; }
+    Events.on(engine, 'collisionStart', function (ev) {
+      for (var n = 0; n < ev.pairs.length; n++) {
+        var p = ev.pairs[n], a = top(p.bodyA), b = top(p.bodyB);
+        var ka = a.game && a.game.kind, kb = b.game && b.game.kind;
+        // toppling pieces (dominoes, books) get slick faces so they strike instead of sticking to each other;
+        // their grip on the shelf stays high so they pivot rather than slide
+        if (ka === kb && (ka === 'domino' || ka === 'book')) p.friction = 0.04;
+        if ((ka === 'domino' || ka === 'book') && (a.isStatic || b.isStatic)) p.restitution = 0.1;
+        if (ka === 'boulder' && kb === 'xylo') p.restitution = 0.3;
+        if ((ka === 'domino' && kb === 'boulder') || (kb === 'domino' && ka === 'boulder')) p.restitution = 0.1;
+        if ((ka === 'ball' && kb === 'domino') || (kb === 'ball' && ka === 'domino')) p.restitution = 0.05;
+        if (ka === 'domino' && kb === 'domino' && (a.game.index === -1 || b.game.index === -1)) p.restitution = 0.3;
+        var rel = Vector.magnitude(Vector.sub(p.bodyA.velocity, p.bodyB.velocity));
+        if ((ka === 'boulder' && kb === 'xylo') || (kb === 'boulder' && ka === 'xylo')) { fire('xylophone', ev.timestamp); S.xyloNotes++; }
+        if ((ka === 'clapper' && kb === 'bell') || (kb === 'clapper' && ka === 'bell')) {
+          if (rel > 0.8) { fire('bell', ev.timestamp); S.rings++; }
+        }
+        for (var m = 0; m < listeners.length; m++) listeners[m](a, b, rel, ev.timestamp);
+      }
+    });
+
+    var api = {
+      engine: engine, world: world, bodies: bodies, B: B,
+      ball: ball, boulder: boulder, bell: bell, clapper: clapper, drawbridge: drawbridge, bridge: bridge, sign: sign, dictionary: dictionary, pin: pinBody,
+      stepMs: STEP_MS,
+      start: function () {
+        if (started) return false;
+        started = true;
+        Composite.remove(world, pinBody);
+        fire('release', engine.timing.timestamp);
+        return true;
+      },
+      step: function (ms) { Engine.update(engine, ms); },
+      onHit: function (cb) { listeners.push(cb); },
+      poll: function () {
+        var t = engine.timing.timestamp, out = [];
+        if (!started) return out;
+        if (ball.position.x > 330) fire('ramp', t);
+        if (drawbridge.angle > 0.2) fire('ballreturn', t);
+        if (B.dominoes[0].angle > 0.3) fire('dominoes', t);
+        if (boulder.position.x > teeX + 40 || boulder.position.y > 390 - postH + 10) fire('tee', t);
+        if (boulder.position.y > 560) fire('drop', t);
+        if (bridge.angle < brAng - 0.12) fire('bridge', t);
+        if (boulder.position.x < 300) fire('halfpipe', t);
+        if (B.books[0].angle > 0.25) fire('library', t);
+        if (clapper.position.x > 1262 + 15) fire('clapper', t);
+        for (var n = 0; n < STAGES.length; n++) {
+          var id = STAGES[n].id;
+          if (fired[id] && !fired['_' + id]) { fired['_' + id] = true; out.push({ id: id, t: times[id] }); }
+        }
+        return out;
+      },
+      status: function () {
+        return { fired: Object.assign({}, fired), times: Object.assign({}, times), rings: S.rings, xyloNotes: S.xyloNotes, started: started };
+      },
+      snapshot: function () {
+        function p(b) { return [Math.round(b.position.x), Math.round(b.position.y), +b.angle.toFixed(2)]; }
+        return { ball: p(ball), boulder: p(boulder), drawbridge: p(drawbridge), bridge: p(bridge), clapper: p(clapper), bell: p(bell), dictionary: p(dictionary),
+          dominoes: B.dominoes.map(p), books: B.books.map(p) };
+      }
+    };
+    return api;
+  }
+
+  root.GoldbergMachine = { build: build, STEP_MS: STEP_MS, STAGES: STAGES, W: W, H: H };
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script id="app-code">
+(function () {
+  'use strict';
+  var M = window.GoldbergMachine, Matter = window.Matter;
+  var fatal = document.getElementById('fatal');
+  if (!M || !Matter) {
+    fatal.textContent = 'This exhibit loads its physics engine (matter.js) from a CDN. Please check the internet connection and reload.';
+    fatal.style.display = 'block';
+    return;
+  }
+
+  var cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+  var W = M.W, H = M.H, STEP_S = M.STEP_MS / 1000, STAGES = M.STAGES;
+  var stageEl = document.getElementById('stage');
+  var $ = function (id) { return document.getElementById(id); };
+  var statusEl = $('status'), bannerEl = $('banner'), bannerLine = $('bannerLine'), bannerFact = $('bannerFact');
+  var btnStart = $('btnStart'), btnReset = $('btnReset'), btnMute = $('btnMute'), trackerEl = $('tracker');
+
+  // ------------------------------------------------------------------ state
+  var machine = null, state = 'idle', acc = 0, simTime = 0, time = 0, lastT = 0;
+  var fired = {}, fireFx = {}, spin = { ball: 0, boulder: 0 }, lastPos = { ball: null, boulder: null };
+  var confetti = [], pinT = -1, capFly = null, capGone = false, bellFx = -1, wakeAt = -1, signText = 'DO NOT DISTURB';
+  var wakes = parseInt(localStorage.getItem('hamster-wakes') || '0', 10) || 0;
+  var FACTS = [
+    'Did you know? A hamster can run up to 9 km on its wheel in a single night.',
+    'Hamsters stuff their cheeks with food up to half their body weight. Rude to wake, honestly.',
+    'A wild hamster burrows up to 2 metres deep. This one burrowed under a blanket.',
+    'Hamsters are nocturnal, which is museum-speak for "do not press the button before noon".',
+    'The word "hamster" comes from the German "hamstern": to hoard. He hoards sleep.',
+    'A hamster heart beats about 400 times a minute. Right now it is beating faster.',
+    'Hamsters can remember routes through mazes. He will remember this.'
+  ];
+  var DOMINO_COLORS = ['#ef5350', '#ff7043', '#ffca28', '#66bb6a', '#29b6f6'];
+  var BOOK_COLORS = ['#e53935', '#d81b60', '#8e24aa', '#3949ab', '#1e88e5', '#00897b', '#43a047', '#fdd835', '#fb8c00'];
+  var BOOK_TITLES = ['Naps', 'Seeds', 'Running', 'Burrowing', 'Cheek Stuff', 'Wheel Yoga', 'Sunflowers', 'Naps II', 'Big Book of Zzz'];
+  var XYLO_COLORS = ['#ef5350', '#ff9800', '#ffca28', '#66bb6a', '#29b6f6', '#ab47bc'];
+  var XYLO_NOTES = ['C', 'D', 'E', 'G', 'A', 'C'];
+  var CONFETTI_COLORS = ['#ef5350', '#ffca28', '#66bb6a', '#29b6f6', '#ab47bc', '#ff7043', '#ffffff', '#26c6da'];
+  // stage placards: number, label position (world coords)
+  var PLACARDS = {
+    release:    { x: 250, y: 104, n: 1 },
+    ramp:       { x: 420, y: 212, n: 2 },
+    ballreturn: { x: 748, y: 522, n: 3 },
+    dominoes:   { x: 1040, y: 140, n: 4 },
+    tee:        { x: 1330, y: 462, n: 5 },
+    drop:       { x: 1710, y: 632, n: 6 },
+    bridge:     { x: 900, y: 884, n: 7 },
+    xylophone:  { x: 520, y: 935, n: 8 },
+    halfpipe:   { x: 130, y: 735, n: 9 },
+    library:    { x: 1060, y: 852, n: 10 },
+    clapper:    { x: 1180, y: 812, n: 11 },
+    bell:       { x: 1420, y: 800, n: 12 }
+  };
+
+  // ------------------------------------------------------------------ scaling
+  function fit() {
+    var s = Math.min(window.innerWidth / W, window.innerHeight / H), dpr = window.devicePixelRatio || 1;
+    stageEl.style.transform = 'scale(' + s + ')';
+    stageEl.style.left = Math.round((window.innerWidth - W * s) / 2) + 'px';
+    stageEl.style.top = Math.round((window.innerHeight - H * s) / 2) + 'px';
+    var px = Math.max(1, Math.round(W * s * dpr)), py = Math.max(1, Math.round(H * s * dpr));
+    if (cv.width !== px || cv.height !== py || bg.width !== px || bg.height !== py) { cv.width = px; cv.height = py; }
+    renderBackground();
+    ctx.setTransform(cv.width / W, 0, 0, cv.height / H, 0, 0);
+  }
+  window.addEventListener('resize', fit);
+
+  // ------------------------------------------------------------------ audio (all synthesized)
+  var Sfx = {
+    ctx: null, master: null, noiseBuf: null, muted: false, last: {}, budget: [0, 0],
+    ensure: function () {
+      if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return true; }
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return false;
+      this.ctx = new AC();
+      this.master = this.ctx.createGain();
+      this.master.gain.value = this.muted ? 0 : 0.7;
+      var comp = this.ctx.createDynamicsCompressor();
+      this.master.connect(comp); comp.connect(this.ctx.destination);
+      var len = this.ctx.sampleRate, buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate), d = buf.getChannelData(0);
+      for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      this.noiseBuf = buf;
+      return true;
+    },
+    gate: function (key, gap) {
+      if (!this.ctx || this.muted) return false;
+      var t = this.ctx.currentTime;
+      if (this.last[key] != null && t - this.last[key] < gap) return false;
+      var b = Math.floor(t * 10);
+      if (this.budget[0] !== b) this.budget = [b, 0];
+      if (this.budget[1] > 12) return false;
+      this.budget[1]++; this.last[key] = t;
+      return true;
+    },
+    tone: function (type, f0, f1, dur, vol, delay) {
+      var c = this.ctx, t0 = c.currentTime + (delay || 0);
+      var o = c.createOscillator(), g = c.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(Math.max(20, f0), t0);
+      if (f1 && f1 !== f0) o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t0 + dur);
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), t0 + 0.004);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      o.connect(g); g.connect(this.master);
+      o.start(t0); o.stop(t0 + dur + 0.03);
+    },
+    noise: function (dur, vol, freq, q, delay, type) {
+      var c = this.ctx, t0 = c.currentTime + (delay || 0);
+      var s = c.createBufferSource(); s.buffer = this.noiseBuf; s.loop = true;
+      var f = c.createBiquadFilter(); f.type = type || 'bandpass'; f.frequency.value = freq; f.Q.value = q || 1;
+      var g = c.createGain();
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), t0 + 0.003);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      s.connect(f); f.connect(g); g.connect(this.master);
+      s.start(t0, Math.random() * 0.5); s.stop(t0 + dur + 0.03);
+    },
+    ready: function () { return this.ensure() && !this.muted; },
+    clack: function (pitch, vol) { if (!this.gate('clack', 0.03)) return; this.noise(0.05, 0.45 * vol, 1600 * pitch, 1.1); this.tone('sine', 540 * pitch, 320 * pitch, 0.07, 0.3 * vol); },
+    knock: function (vol) { if (!this.gate('knock', 0.07)) return; this.noise(0.09, 0.4 * vol, 420, 2); this.tone('sine', 170, 70, 0.13, 0.45 * vol); },
+    thud: function (vol, pitch) { if (!this.gate('thud', 0.09)) return; this.tone('sine', 130 * (pitch || 1), 45, 0.24, 0.8 * vol); this.noise(0.07, 0.25 * vol, 280, 1); },
+    note: function (i, vol) { if (!this.ready()) return; var f = [523.25, 587.33, 659.25, 783.99, 880, 1046.5][i] || 659.25; this.tone('sine', f, f, 0.75, 0.5 * vol); this.tone('triangle', f * 3, f * 3, 0.2, 0.1 * vol); this.noise(0.02, 0.22 * vol, 3200, 1); },
+    bell: function (vol) {
+      if (!this.ready()) return;
+      var f0 = 660, self = this;
+      [[1, 1, 3.4], [2.0, 0.5, 2.4], [2.4, 0.38, 2.0], [3.0, 0.28, 1.6], [4.2, 0.18, 1.2], [5.4, 0.1, 0.8]].forEach(function (p) {
+        self.tone('sine', f0 * p[0], f0 * p[0] * 0.996, p[2], p[1] * vol, 0);
+      });
+      this.noise(0.035, 0.5 * vol, 4200, 0.7);
+    },
+    tick: function () { if (!this.gate('tick', 0.05)) return; this.tone('sine', 1250, 950, 0.05, 0.1); },
+    stepDing: function () { if (!this.ready()) return; this.tone('triangle', 1046.5, 1046.5, 0.13, 0.11); },
+    pop: function () { if (!this.ready()) return; this.tone('sine', 380, 1300, 0.1, 0.3); },
+    boing: function () { if (!this.ready()) return; for (var i = 0; i < 6; i++) this.tone('sine', 280 + i * 75, 420 + i * 75, 0.13, 0.16, i * 0.07); },
+    fanfare: function () {
+      if (!this.ready()) return;
+      var self = this;
+      [[523.25, 0], [659.25, 0.12], [783.99, 0.24], [1046.5, 0.36], [783.99, 0.56], [1046.5, 0.68]].forEach(function (n) { self.tone('triangle', n[0], n[0], 0.36, 0.24, n[1]); self.tone('sine', n[0] / 2, n[0] / 2, 0.36, 0.1, n[1]); });
+      [523.25, 659.25, 783.99, 1046.5].forEach(function (f) { self.tone('triangle', f, f, 1.5, 0.13, 0.86); });
+    },
+    setMuted: function (m) { this.muted = m; if (this.master) this.master.gain.value = m ? 0 : 0.7; }
+  };
+
+  // ------------------------------------------------------------------ helpers
+  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+  function roundRect(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y); ctx.closePath();
+  }
+  function ell(x, y, rx, ry, fill) { ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); ctx.fillStyle = fill; ctx.fill(); }
+  // wooden board drawn in local coordinates (centered), thickness along y
+  function wood(w, h, seed, light) {
+    var g = ctx.createLinearGradient(0, -h / 2, 0, h / 2);
+    if (light) { g.addColorStop(0, '#d9a066'); g.addColorStop(0.35, '#c4864a'); g.addColorStop(1, '#8f5a2b'); }
+    else { g.addColorStop(0, '#a9713f'); g.addColorStop(0.35, '#945e31'); g.addColorStop(1, '#5f3b1c'); }
+    ctx.fillStyle = g;
+    ctx.fillRect(-w / 2, -h / 2, w, h);
+    ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 1.5;
+    ctx.strokeRect(-w / 2, -h / 2, w, h);
+    // grain
+    ctx.strokeStyle = 'rgba(60,30,10,0.18)'; ctx.lineWidth = 1;
+    var n = Math.max(1, Math.floor(h / 6));
+    for (var i = 0; i < n; i++) {
+      var y = -h / 2 + (i + 0.5) * h / (n + 0.5) + Math.sin(seed * 12.9 + i * 7.3) * 1.2;
+      ctx.beginPath(); ctx.moveTo(-w / 2 + 4, y); ctx.lineTo(w / 2 - 4, y + Math.sin(seed * 3.1 + i) * 0.6); ctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fillRect(-w / 2, -h / 2, w, 2);
+  }
+  function metal(w, h, c1, c2) {
+    var g = ctx.createLinearGradient(0, -h / 2, 0, h / 2);
+    g.addColorStop(0, c1); g.addColorStop(1, c2);
+    ctx.fillStyle = g; ctx.fillRect(-w / 2, -h / 2, w, h);
+    ctx.strokeStyle = 'rgba(0,0,0,0.4)'; ctx.lineWidth = 1.2; ctx.strokeRect(-w / 2, -h / 2, w, h);
+  }
+
+  // ------------------------------------------------------------------ static background layer
+  var bg = document.createElement('canvas'), bgx = bg.getContext('2d');
+  function renderBackground() {
+    bg.width = cv.width; bg.height = cv.height;
+    var c = bgx;
+    c.setTransform(cv.width / W, 0, 0, cv.height / H, 0, 0);
+    var g = c.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#1a2347'); g.addColorStop(1, '#0f152b');
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
+    // blueprint grid
+    c.strokeStyle = 'rgba(255,255,255,0.045)'; c.lineWidth = 1;
+    for (var x = 0; x <= W; x += 60) { c.beginPath(); c.moveTo(x + 0.5, 0); c.lineTo(x + 0.5, H); c.stroke(); }
+    for (var y = 0; y <= H; y += 60) { c.beginPath(); c.moveTo(0, y + 0.5); c.lineTo(W, y + 0.5); c.stroke(); }
+    c.strokeStyle = 'rgba(255,255,255,0.08)';
+    for (x = 0; x <= W; x += 300) { c.beginPath(); c.moveTo(x + 0.5, 0); c.lineTo(x + 0.5, H); c.stroke(); }
+    for (y = 0; y <= H; y += 300) { c.beginPath(); c.moveTo(0, y + 0.5); c.lineTo(W, y + 0.5); c.stroke(); }
+    // chalk annotations
+    c.fillStyle = 'rgba(200,215,255,0.22)'; c.font = 'italic 700 17px Nunito, sans-serif';
+    c.fillText('gravity does the work \u2192', 200, 396);
+    c.fillText('tiny push, big dominoes', 1232, 166);
+    c.fillText('kinetic energy \u2192 sound', 470, 905);
+    c.fillText('shhh.', 1510, 1004);
+    c.fillText('momentum is conserved. sleep is not.', 560, 136);
+    // vignette
+    var v = c.createRadialGradient(W / 2, H / 2, 500, W / 2, H / 2, 1200);
+    v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.45)');
+    c.fillStyle = v; c.fillRect(0, 0, W, H);
+
+    // the pit (ball return, out of order)
+    c.fillStyle = '#0b0f1e'; c.fillRect(676.5, 420, 143.5, 160);
+    c.fillStyle = 'rgba(255,246,229,0.5)'; c.font = '800 11px Nunito, sans-serif'; c.textAlign = 'center';
+    c.fillText('BALL RETURN', 748, 560);
+    c.fillStyle = 'rgba(255,246,229,0.3)'; c.fillText('(out of order)', 748, 574);
+    c.textAlign = 'left';
+
+    // half-pipe body
+    c.save();
+    c.beginPath();
+    c.moveTo(20, 793);
+    c.arc(270, 793, 250, Math.PI, Math.PI / 2, true);
+    c.lineTo(270, 1050); c.lineTo(20, 1050); c.closePath();
+    var pg = c.createLinearGradient(0, 780, 0, 1050);
+    pg.addColorStop(0, '#3e5a78'); pg.addColorStop(1, '#1d2c42');
+    c.fillStyle = pg; c.fill();
+    c.lineWidth = 7; c.strokeStyle = '#b7c9dd';
+    c.beginPath(); c.arc(270, 793, 253, Math.PI, Math.PI / 2, true); c.stroke();
+    c.lineWidth = 2; c.strokeStyle = 'rgba(255,255,255,0.25)';
+    c.beginPath(); c.arc(270, 793, 268, Math.PI, Math.PI / 2, true); c.stroke();
+    c.restore();
+
+    // cage back panel + decor
+    c.save();
+    var cg = c.createLinearGradient(1470, 738, 1880, 1050);
+    cg.addColorStop(0, 'rgba(140,200,255,0.16)'); cg.addColorStop(1, 'rgba(90,150,230,0.07)');
+    c.fillStyle = cg; c.fillRect(1486, 738, 394, 312);
+    c.strokeStyle = 'rgba(200,230,255,0.35)'; c.lineWidth = 2; c.strokeRect(1486, 738, 394, 312);
+    c.fillStyle = 'rgba(255,255,255,0.09)';
+    c.beginPath(); c.moveTo(1540, 738); c.lineTo(1620, 738); c.lineTo(1500, 1050); c.lineTo(1450, 1050); c.closePath(); c.fill();
+    c.beginPath(); c.moveTo(1700, 738); c.lineTo(1730, 738); c.lineTo(1640, 1050); c.lineTo(1610, 1050); c.closePath(); c.fill();
+    // exercise wheel
+    c.strokeStyle = '#8fa3bd'; c.lineWidth = 6;
+    c.beginPath(); c.arc(1810, 830, 58, 0, Math.PI * 2); c.stroke();
+    c.lineWidth = 3; c.strokeStyle = 'rgba(143,163,189,0.7)';
+    for (var k = 0; k < 6; k++) { var a = k * Math.PI / 3 + 0.3; c.beginPath(); c.moveTo(1810, 830); c.lineTo(1810 + Math.cos(a) * 58, 830 + Math.sin(a) * 58); c.stroke(); }
+    c.fillStyle = '#5c6f8a'; c.fillRect(1806, 888, 8, 162);
+    // water bottle
+    c.fillStyle = 'rgba(120,200,255,0.35)'; roundRectOn(c, 1506, 770, 34, 70, 8); c.fill();
+    c.strokeStyle = 'rgba(220,240,255,0.6)'; c.lineWidth = 2; roundRectOn(c, 1506, 770, 34, 70, 8); c.stroke();
+    c.fillStyle = '#90a4ae'; c.fillRect(1518, 840, 10, 30);
+    // bed
+    ellOn(c, 1700, 1008, 160, 42, '#ad1457');
+    ellOn(c, 1700, 1000, 148, 34, '#f06292');
+    ellOn(c, 1700, 1004, 120, 22, '#f8bbd0');
+    c.restore();
+  }
+  function roundRectOn(c, x, y, w, h, r) {
+    c.beginPath();
+    c.moveTo(x + r, y); c.lineTo(x + w - r, y); c.quadraticCurveTo(x + w, y, x + w, y + r);
+    c.lineTo(x + w, y + h - r); c.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    c.lineTo(x + r, y + h); c.quadraticCurveTo(x, y + h, x, y + h - r);
+    c.lineTo(x, y + r); c.quadraticCurveTo(x, y, x + r, y); c.closePath();
+  }
+  function ellOn(c, x, y, rx, ry, fill) { c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); c.fillStyle = fill; c.fill(); }
+
+  // ------------------------------------------------------------------ body drawing
+  var pinStart = null;
+  function drawBody(b) {
+    var g = b.game; if (!g) return;
+    var k = g.kind;
+    if (k === 'pipe') return;
+    ctx.save();
+    ctx.translate(b.position.x, b.position.y);
+    var seed = (b.position.x * 0.37 + b.position.y * 0.11) % 10;
+    switch (k) {
+      case 'shelf': case 'ground': ctx.rotate(b.angle); wood(g.w, g.h, seed, false); break;
+      case 'ramp': ctx.rotate(b.angle); wood(g.w, g.h, seed, true); break;
+      case 'roof': ctx.rotate(b.angle); wood(g.w, g.h, seed, false); break;
+      case 'pedestal': ctx.rotate(b.angle); wood(g.w, g.h, seed, true); break;
+      case 'wall': ctx.rotate(b.angle); metal(g.w, g.h, '#3b4668', '#1f2742'); break;
+      case 'latch': case 'fulcrum': ctx.rotate(b.angle); metal(g.w, g.h, '#90a4ae', '#455a64'); break;
+      case 'tee': {
+        ctx.rotate(b.angle);
+        var w = g.w, h = g.h;
+        ctx.fillStyle = '#d9a066';
+        ctx.beginPath(); ctx.moveTo(-w / 2, -h / 2); ctx.lineTo(w / 2, -h / 2); ctx.lineTo(w * 0.25, h / 2); ctx.lineTo(-w * 0.25, h / 2); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#f3e6cc'; ctx.fillRect(-w / 2 - 3, -h / 2 - 4, w + 6, 5);
+        ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 1.2; ctx.strokeRect(-w / 2 - 3, -h / 2 - 4, w + 6, 5);
+        break;
+      }
+      case 'xylo': {
+        ctx.rotate(b.angle);
+        var col = XYLO_COLORS[g.index] || '#ef5350';
+        var xg = ctx.createLinearGradient(0, -g.h / 2, 0, g.h / 2);
+        xg.addColorStop(0, col); xg.addColorStop(1, shade(col, -0.35));
+        ctx.fillStyle = xg; roundRect(-g.w / 2, -g.h / 2, g.w, g.h, 5); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.35)'; roundRect(-g.w / 2 + 4, -g.h / 2 + 3, g.w - 8, 4, 2); ctx.fill();
+        ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.font = '700 11px Fredoka, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(XYLO_NOTES[g.index] || '', 0, 1);
+        ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+        break;
+      }
+      case 'domino': {
+        ctx.rotate(b.angle);
+        if (g.index === -1) {
+          wood(g.w, g.h, 3, false);
+          ctx.fillStyle = '#2e3a58';
+          ctx.fillRect(-g.w / 2 - 2, g.h / 2 - 22, g.w + 4, 7); ctx.fillRect(-g.w / 2 - 2, g.h / 2 - 40, g.w + 4, 7);
+          ctx.fillStyle = '#ffca28'; ctx.font = '700 22px Fredoka, sans-serif'; ctx.textAlign = 'center';
+          ctx.save(); ctx.rotate(Math.PI / 2); ctx.fillText('3', 0, 8); ctx.restore();
+          ctx.textAlign = 'left';
+        } else {
+          var dcol = DOMINO_COLORS[g.index] || '#ef5350';
+          ctx.fillStyle = dcol; roundRect(-g.w / 2, -g.h / 2, g.w, g.h, 3); ctx.fill();
+          ctx.fillStyle = 'rgba(255,255,255,0.25)'; roundRect(-g.w / 2 + 2, -g.h / 2 + 3, g.w - 4, g.h - 6, 2); ctx.fill();
+          // domino pips (one more per domino)
+          ctx.fillStyle = '#fff';
+          var pips = g.index + 1, span = Math.min(g.h * 0.5, 22 * pips);
+          for (var p = 0; p < pips; p++) { var py = -span / 2 + (pips === 1 ? span / 2 : p * span / (pips - 1)); ctx.beginPath(); ctx.arc(0, py, Math.min(3.2, g.w * 0.28), 0, Math.PI * 2); ctx.fill(); }
+          if (g.h > 150) { ctx.beginPath(); ctx.moveTo(-g.w / 2, 0); ctx.lineTo(g.w / 2, 0); ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 1.2; ctx.stroke(); }
+        }
+        break;
+      }
+      case 'book': {
+        ctx.rotate(b.angle);
+        if (g.index === -1) {
+          var bg2 = ctx.createLinearGradient(-g.w / 2, 0, g.w / 2, 0);
+          bg2.addColorStop(0, '#6d4c41'); bg2.addColorStop(0.5, '#8d6e63'); bg2.addColorStop(1, '#5d4037');
+          ctx.fillStyle = bg2; roundRect(-g.w / 2, -g.h / 2, g.w, g.h, 3); ctx.fill();
+          ctx.fillStyle = '#ffca28'; ctx.fillRect(-g.w / 2 + 3, -g.h / 2 + 6, g.w - 6, 3); ctx.fillRect(-g.w / 2 + 3, g.h / 2 - 9, g.w - 6, 3);
+          ctx.fillStyle = '#ffeca8'; ctx.font = '700 11px Fredoka, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.save(); ctx.rotate(-Math.PI / 2); ctx.fillText('DICTIONARY', 0, 1); ctx.restore();
+          ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+        } else {
+          var bcol = BOOK_COLORS[g.index] || '#e53935';
+          ctx.fillStyle = bcol; roundRect(-g.w / 2, -g.h / 2, g.w, g.h, 2); ctx.fill();
+          ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.fillRect(-g.w / 2 + 1.5, -g.h / 2 + 5, g.w - 3, 3); ctx.fillRect(-g.w / 2 + 1.5, g.h / 2 - 9, g.w - 3, 3);
+          if (g.h > 70) {
+            ctx.fillStyle = 'rgba(255,255,255,0.92)'; ctx.font = '700 ' + Math.min(10, g.w + 1) + 'px Fredoka, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.save(); ctx.rotate(-Math.PI / 2); ctx.fillText(BOOK_TITLES[g.index] || '', 0, 1); ctx.restore();
+            ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+          }
+        }
+        break;
+      }
+      case 'bridge': {
+        ctx.rotate(b.angle);
+        wood(g.w, g.h, 5, false);
+        for (var s = 0; s < 5; s++) { ctx.fillStyle = s % 2 ? '#ffca28' : '#2e3a58'; ctx.fillRect(-g.w / 2 + 8 + s * 14, -g.h / 2 + 2, 12, g.h - 4); }
+        ctx.fillStyle = '#78909c'; ctx.beginPath(); ctx.arc(0, 0, 5, 0, Math.PI * 2); ctx.fill();
+        break;
+      }
+      case 'ball': {
+        ctx.rotate(spin.ball);
+        var bgd = ctx.createRadialGradient(-12, -14, 4, 0, 0, 36);
+        bgd.addColorStop(0, '#ff8a80'); bgd.addColorStop(0.35, '#d32f2f'); bgd.addColorStop(1, '#5c0a0a');
+        ctx.fillStyle = bgd; ctx.beginPath(); ctx.arc(0, 0, 34, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#2a0505';
+        [[-6, -12], [6, -12], [0, -2]].forEach(function (p) { ctx.beginPath(); ctx.arc(p[0], p[1], 3.6, 0, Math.PI * 2); ctx.fill(); });
+        ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.beginPath(); ctx.ellipse(-13, -17, 7, 4, -0.6, 0, Math.PI * 2); ctx.fill();
+        break;
+      }
+      case 'boulder': {
+        ctx.rotate(spin.boulder);
+        var rg = ctx.createRadialGradient(-7, -8, 3, 0, 0, 24);
+        rg.addColorStop(0, '#b0bec5'); rg.addColorStop(0.5, '#78909c'); rg.addColorStop(1, '#37474f');
+        ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(0, 0, 22, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = 'rgba(40,55,65,0.5)';
+        [[6, 4, 3.5], [-8, 7, 2.6], [3, -9, 2.2], [-4, -3, 1.8], [10, -3, 1.6]].forEach(function (p) { ctx.beginPath(); ctx.arc(p[0], p[1], p[2], 0, Math.PI * 2); ctx.fill(); });
+        ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.beginPath(); ctx.ellipse(-7, -9, 6, 3.5, -0.6, 0, Math.PI * 2); ctx.fill();
+        break;
+      }
+      case 'clapper': {
+        ctx.rotate(b.angle);
+        var sg = ctx.createRadialGradient(-5, -6, 2, 0, 0, 17);
+        sg.addColorStop(0, '#eceff1'); sg.addColorStop(0.5, '#90a4ae'); sg.addColorStop(1, '#37474f');
+        ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(0, 0, 16, 0, Math.PI * 2); ctx.fill();
+        break;
+      }
+      case 'bell': {
+        ctx.rotate(b.angle);
+        var brass = ctx.createLinearGradient(-40, 0, 40, 0);
+        brass.addColorStop(0, '#8d6e00'); brass.addColorStop(0.3, '#ffe082'); brass.addColorStop(0.55, '#ffd54f'); brass.addColorStop(1, '#8d6e00');
+        ctx.fillStyle = brass;
+        ctx.beginPath();
+        ctx.moveTo(-14, -38);
+        ctx.bezierCurveTo(-16, -18, -22, 0, -40, 28);
+        ctx.lineTo(40, 28);
+        ctx.bezierCurveTo(22, 0, 16, -18, 14, -38);
+        ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 1.5; ctx.stroke();
+        ctx.fillStyle = '#ffca28'; ctx.beginPath(); ctx.ellipse(0, 28, 40, 9, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.stroke();
+        ctx.fillStyle = '#5d4037'; ctx.beginPath(); ctx.arc(0, 37, 7, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#c8a415'; ctx.beginPath(); ctx.arc(0, -38, 6, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.4)'; ctx.beginPath(); ctx.ellipse(-12, -14, 6, 14, 0.1, 0, Math.PI * 2); ctx.fill();
+        break;
+      }
+      case 'sign': {
+        ctx.rotate(b.angle);
+        wood(g.w, g.h, 2, true);
+        ctx.fillStyle = '#1d2340'; ctx.font = '900 10px Nunito, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(signText, 0, 1);
+        ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+        break;
+      }
+      case 'pin': {
+        if (pinT >= 0) { var u = clamp(pinT / 0.3, 0, 1); ctx.translate(0, 70 * u); ctx.globalAlpha = 1 - u; }
+        ctx.rotate(b.angle);
+        metal(g.w, g.h, '#ffe082', '#c8a415');
+        ctx.fillStyle = '#ffca28'; ctx.beginPath(); ctx.arc(0, -g.h / 2, 8, 0, Math.PI * 2); ctx.fill();
+        break;
+      }
+      default: ctx.rotate(b.angle); ctx.fillStyle = '#f0f'; ctx.fillRect(-10, -10, 20, 20);
+    }
+    ctx.restore();
+  }
+  function shade(hex, amt) {
+    var n = parseInt(hex.slice(1), 16), r = (n >> 16) & 255, gg = (n >> 8) & 255, bb = n & 255;
+    r = clamp(Math.round(r + 255 * amt), 0, 255); gg = clamp(Math.round(gg + 255 * amt), 0, 255); bb = clamp(Math.round(bb + 255 * amt), 0, 255);
+    return 'rgb(' + r + ',' + gg + ',' + bb + ')';
+  }
+  // links (bell, clapper, sign) are constraints: draw as rods
+  function drawLinks() {
+    var cs = Matter.Composite.allConstraints(machine.world);
+    ctx.strokeStyle = '#b0bec5'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+    cs.forEach(function (c) {
+      var p = { x: c.bodyB.position.x + c.pointB.x, y: c.bodyB.position.y + c.pointB.y };
+      ctx.beginPath(); ctx.moveTo(c.pointA.x, c.pointA.y); ctx.lineTo(p.x, p.y); ctx.stroke();
+      ctx.fillStyle = '#78909c'; ctx.beginPath(); ctx.arc(c.pointA.x, c.pointA.y, 6, 0, Math.PI * 2); ctx.fill();
+    });
+  }
+
+  // ------------------------------------------------------------------ placards
+  function drawPlacards() {
+    STAGES.forEach(function (s) {
+      var p = PLACARDS[s.id]; if (!p) return;
+      var on = !!fired[s.id], pop = fireFx[s.id] != null ? Math.max(0, 1 - (time - fireFx[s.id]) / 0.35) : 0;
+      var sc = 1 + pop * 0.25;
+      ctx.save(); ctx.translate(p.x, p.y); ctx.scale(sc, sc);
+      ctx.font = '800 13px Nunito, sans-serif';
+      var tw = ctx.measureText(s.name).width, w = tw + 52, h = 30;
+      ctx.fillStyle = 'rgba(0,0,0,0.25)'; roundRect(-w / 2 + 2, -h / 2 + 3, w, h, 8); ctx.fill();
+      ctx.fillStyle = on ? '#ffca28' : 'rgba(255,246,229,0.92)'; roundRect(-w / 2, -h / 2, w, h, 8); ctx.fill();
+      ctx.strokeStyle = on ? '#ffe082' : '#c9a96b'; ctx.lineWidth = 2; roundRect(-w / 2, -h / 2, w, h, 8); ctx.stroke();
+      ctx.fillStyle = on ? '#1d2340' : '#5b5040'; ctx.beginPath(); ctx.arc(-w / 2 + 15, 0, 10, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = on ? '#ffca28' : '#fff6e5'; ctx.font = '700 11px Fredoka, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(String(p.n), -w / 2 + 15, 1);
+      ctx.fillStyle = '#1d2340'; ctx.font = '800 13px Nunito, sans-serif'; ctx.textAlign = 'left';
+      ctx.fillText(s.name, -w / 2 + 30, 1);
+      ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+      ctx.restore();
+    });
+  }
+
+  // ------------------------------------------------------------------ hamster
+  var capTip = null;
+  function drawHamster() {
+    var awakeT = wakeAt < 0 ? -1 : time - wakeAt;
+    var u = awakeT < 0 ? 0 : clamp(awakeT / 0.3, 0, 1);
+    var breath = Math.sin(time * 2.1) * 0.03 * (1 - u * 0.6);
+    var hop = 0;
+    if (awakeT >= 0.45) {
+      var a = awakeT - 0.45;
+      hop = -Math.abs(Math.sin(a * 7)) * 72 * Math.exp(-a * 1.1) - (a > 1.1 ? Math.abs(Math.sin((a - 1.1) * 4.2)) * 12 : 0);
+    }
+    var sway = awakeT > 1.3 ? Math.sin((awakeT - 1.3) * 6) * 0.06 : 0;
+    ctx.save();
+    ctx.translate(1700, hop);
+    ctx.rotate(sway);
+    ctx.translate(-1700, 0);
+    var bodyCx = 1704, bodyCy = 972 - 10 * u, brx = 82 - 10 * u, bry = 56 * (1 + breath) - 6 * u;
+    // feet
+    ell(1640, bodyCy + bry - 2, 17, 8, '#f7c6a3'); ell(1768, bodyCy + bry - 2, 17, 8, '#f7c6a3');
+    // body
+    var fur = ctx.createRadialGradient(bodyCx - 20, bodyCy - 20, 10, bodyCx, bodyCy, brx + 10);
+    fur.addColorStop(0, '#f7b46a'); fur.addColorStop(0.7, '#ef9d48'); fur.addColorStop(1, '#d9822f');
+    ctx.beginPath(); ctx.ellipse(bodyCx, bodyCy, brx, bry, 0, 0, Math.PI * 2); ctx.fillStyle = fur; ctx.fill();
+    ctx.strokeStyle = 'rgba(90,50,10,0.35)'; ctx.lineWidth = 2; ctx.stroke();
+    ell(bodyCx + 8, bodyCy + 18, brx * 0.55, bry * 0.5, 'rgba(255,241,220,0.85)');
+    // arms (awake: raised)
+    if (u > 0.05) {
+      var ay = bodyCy - 20 - 70 * u, ax = 48;
+      ell(bodyCx - ax - 6, ay + 20, 13, 16, '#ef9d48'); ell(bodyCx + ax + 6, ay + 20, 13, 16, '#ef9d48');
+      ell(bodyCx - ax - 6, ay + 20, 7, 9, '#f7c6a3'); ell(bodyCx + ax + 6, ay + 20, 7, 9, '#f7c6a3');
+    }
+    // head
+    var hx = 1632 + 56 * u, hy = 950 - 56 * u, hr = 44 + 3 * u;
+    // ears
+    ell(hx - 30, hy - 34, 14, 15, '#d9822f'); ell(hx + 22, hy - 38, 14, 15, '#d9822f');
+    ell(hx - 30, hy - 34, 8, 9, '#f7c6a3'); ell(hx + 22, hy - 38, 8, 9, '#f7c6a3');
+    var hf = ctx.createRadialGradient(hx - 12, hy - 12, 6, hx, hy, hr + 6);
+    hf.addColorStop(0, '#f9bd75'); hf.addColorStop(0.75, '#f0a352'); hf.addColorStop(1, '#dd8a36');
+    ctx.beginPath(); ctx.ellipse(hx, hy, hr, hr * 0.92, 0, 0, Math.PI * 2); ctx.fillStyle = hf; ctx.fill();
+    ctx.strokeStyle = 'rgba(90,50,10,0.35)'; ctx.lineWidth = 2; ctx.stroke();
+    // cheeks
+    ell(hx - 20, hy + 14, 16, 12, 'rgba(255,243,224,0.75)'); ell(hx + 16, hy + 14, 16, 12, 'rgba(255,243,224,0.75)');
+    // eyes
+    var blink = (awakeT > 2.6 && (time % 3.1) < 0.12) ? 1 : 0;
+    if (u < 0.5) {
+      ctx.strokeStyle = '#5d3a1a'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.arc(hx - 14, hy - 4, 8, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+      ctx.beginPath(); ctx.arc(hx + 14, hy - 4, 8, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+    } else {
+      var eo = 1 - blink * 0.9;
+      ell(hx - 14, hy - 6, 11, 13 * eo, '#fff'); ell(hx + 14, hy - 6, 11, 13 * eo, '#fff');
+      if (!blink) {
+        var look = awakeT < 1.4 ? -3 : 0;
+        ell(hx - 14 + look, hy - 4, 6, 7, '#1d1d1d'); ell(hx + 14 + look, hy - 4, 6, 7, '#1d1d1d');
+        ell(hx - 16 + look, hy - 7, 2.2, 2.2, '#fff'); ell(hx + 12 + look, hy - 7, 2.2, 2.2, '#fff');
+      }
+      // eyebrows
+      ctx.strokeStyle = '#5d3a1a'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(hx - 22, hy - 24); ctx.lineTo(hx - 6, hy - 27); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(hx + 6, hy - 27); ctx.lineTo(hx + 22, hy - 24); ctx.stroke();
+    }
+    // nose (twitches when asleep)
+    var tw = u < 0.5 ? 1 + Math.sin(time * 9) * 0.12 : 1;
+    ell(hx, hy + 8, 5 * tw, 4 * tw, '#ff8a80');
+    // whiskers
+    ctx.strokeStyle = 'rgba(60,40,20,0.55)'; ctx.lineWidth = 1.2;
+    [[-1, -4], [-1, 3], [-1, 10], [1, -4], [1, 3], [1, 10]].forEach(function (w) {
+      ctx.beginPath(); ctx.moveTo(hx + w[0] * 10, hy + 10 + w[1] * 0.3); ctx.lineTo(hx + w[0] * 40, hy + 6 + w[1]); ctx.stroke();
+    });
+    // mouth
+    if (u < 0.5) {
+      ctx.strokeStyle = '#5d3a1a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(hx - 3, hy + 16, 4, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
+      ctx.beginPath(); ctx.arc(hx + 5, hy + 16, 4, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
+    } else {
+      var mo = 0.5 + 0.5 * u;
+      ctx.beginPath(); ctx.ellipse(hx + 2, hy + 22, 11, 9 * mo, 0, 0, Math.PI); ctx.fillStyle = '#7a1f1f'; ctx.fill();
+      ctx.beginPath(); ctx.ellipse(hx + 2, hy + 26, 6, 3.5 * mo, 0, 0, Math.PI); ctx.fillStyle = '#ff8a80'; ctx.fill();
+    }
+    // nightcap
+    if (!capGone) {
+      ctx.save(); ctx.translate(hx + 6, hy - hr + 6); ctx.rotate(-0.35 + 0.2 * u);
+      var capg = ctx.createLinearGradient(0, 0, 60, -60);
+      capg.addColorStop(0, '#e53935'); capg.addColorStop(1, '#b71c1c');
+      ctx.fillStyle = capg;
+      ctx.beginPath(); ctx.moveTo(-34, 2); ctx.quadraticCurveTo(10, -30, 62, -56); ctx.quadraticCurveTo(20, -10, 34, 8); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.fillRect(-36, -2, 72, 10);
+      ell(62, -56, 11, 11, '#fff');
+      ctx.restore();
+    }
+    ctx.restore();
+
+    // Zzz while asleep
+    if (u < 0.5) {
+      for (var i = 0; i < 3; i++) {
+        var ph = (time * 0.45 + i / 3) % 1;
+        ctx.globalAlpha = (1 - ph) * 0.85;
+        ctx.fillStyle = '#dbe3ff';
+        ctx.font = '700 ' + (18 + ph * 20) + 'px Fredoka, sans-serif';
+        ctx.fillText('z', hx - 56 - ph * 30 + Math.sin(ph * 7) * 6, hy - 50 - ph * 70);
+      }
+      ctx.globalAlpha = 1;
+    } else if (awakeT > 0.85 && awakeT < 2.6) {
+      var pu = clamp((awakeT - 0.85) / 0.25, 0, 1), po = awakeT > 2.2 ? (awakeT - 2.2) / 0.4 : 0;
+      ctx.save(); ctx.translate(hx + 10, hy - 110 + po * 20); ctx.scale(pu * (1 - po), pu * (1 - po)); ctx.rotate(-0.12);
+      ctx.font = '700 74px Fredoka, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.lineWidth = 8; ctx.strokeStyle = '#1d2340'; ctx.strokeText('!', 0, 0);
+      ctx.fillStyle = '#ffca28'; ctx.fillText('!', 0, 0);
+      ctx.restore(); ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    }
+  }
+
+  // ------------------------------------------------------------------ cosmetics
+  function updateCosmetics(dt) {
+    if (pinT >= 0) { pinT += dt; if (pinT > 0.35) pinT = -1; }
+    if (capFly) {
+      capFly.vy += 1500 * dt; capFly.x += capFly.vx * dt; capFly.y += capFly.vy * dt; capFly.rot += capFly.vr * dt;
+      if (capFly.y > 1200) capFly = null;
+    }
+    for (var i = confetti.length - 1; i >= 0; i--) {
+      var p = confetti[i];
+      p.t += dt; p.vy += 380 * dt; p.vx *= (1 - 1.4 * dt); p.vy *= (1 - 0.9 * dt);
+      p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt; p.wob += 7 * dt;
+      if (p.t > p.life || p.y > 1100) confetti.splice(i, 1);
+    }
+  }
+  function drawConfetti() {
+    confetti.forEach(function (p) {
+      ctx.save(); ctx.globalAlpha = clamp((p.life - p.t) / 0.8, 0, 1);
+      ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.scale(1, Math.cos(p.wob) * 0.8 + 0.2);
+      ctx.fillStyle = p.c; ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+      ctx.restore();
+    });
+  }
+  function drawCapFly() {
+    if (!capFly) return;
+    ctx.save(); ctx.translate(capFly.x, capFly.y); ctx.rotate(capFly.rot);
+    ctx.fillStyle = '#e53935'; ctx.beginPath(); ctx.moveTo(-30, 10); ctx.lineTo(30, 10); ctx.lineTo(0, -50); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.fillRect(-32, 4, 64, 9); ell(0, -52, 9, 9, '#fff');
+    ctx.restore();
+  }
+  function drawBellFx() {
+    if (bellFx < 0) return;
+    var a = time - bellFx; if (a > 1.2) { bellFx = -1; return; }
+    var bell = machine.bell;
+    ctx.save(); ctx.translate(bell.position.x, bell.position.y);
+    for (var i = 0; i < 3; i++) {
+      var u = clamp((a - i * 0.12) / 0.7, 0, 1);
+      if (u <= 0 || u >= 1) continue;
+      ctx.globalAlpha = (1 - u) * 0.8; ctx.strokeStyle = '#ffe082'; ctx.lineWidth = 4 * (1 - u) + 1;
+      ctx.beginPath(); ctx.arc(0, 0, 46 + u * 90, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    var pu = clamp(a / 0.15, 0, 1), po = a > 0.8 ? (a - 0.8) / 0.4 : 0;
+    ctx.translate(0, -80 + po * 16); ctx.scale(pu * (1 - po), pu * (1 - po)); ctx.rotate(0.08);
+    ctx.font = '700 40px Fredoka, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.lineWidth = 7; ctx.strokeStyle = '#1d2340'; ctx.strokeText('DING!', 0, 0); ctx.fillStyle = '#ffe082'; ctx.fillText('DING!', 0, 0);
+    ctx.restore(); ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  }
+  function burstConfetti() {
+    for (var k = 0; k < 2; k++) {
+      var ox = k ? 1860 : 1500, oy = 745;
+      for (var i = 0; i < 180; i++) {
+        var ang = (k ? -Math.PI * 0.62 : -Math.PI * 0.38) + (Math.random() - 0.5) * 1.2, sp = 650 + Math.random() * 800;   // canvas y grows downward: shoot up
+        confetti.push({ x: ox, y: oy, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, rot: Math.random() * 6.28, vr: (Math.random() - 0.5) * 14, w: 7 + Math.random() * 9, h: 5 + Math.random() * 6, c: CONFETTI_COLORS[i % CONFETTI_COLORS.length], life: 4.5 + Math.random() * 2.5, t: 0, wob: Math.random() * 6.28 });
+      }
+    }
+  }
+
+  // ------------------------------------------------------------------ events from the machine
+  function onHit(a, b, rel, t) {
+    var ka = a.game && a.game.kind, kb = b.game && b.game.kind;
+    if (!ka || !kb) return;
+    var speed = rel, vol = clamp(speed / 7, 0.08, 1);
+    if (speed < 0.35) return;
+    var pair = [ka, kb].sort().join('-');
+    if (pair === 'boulder-xylo') { var bar = a.game.kind === 'xylo' ? a : b; Sfx.note(bar.game.index, vol); return; }
+    if (pair === 'bell-clapper') { if (speed > 0.8) Sfx.bell(clamp(speed / 6, 0.3, 0.8)); return; }
+    if (ka === 'ball' || kb === 'ball') { Sfx.thud(vol, 1); return; }
+    if (ka === 'boulder' || kb === 'boulder') { Sfx.knock(vol * 0.8); return; }
+    if (ka === 'bridge' || kb === 'bridge') { Sfx.knock(vol); return; }
+    if (ka === 'sign' || kb === 'sign') { Sfx.tick(); return; }
+    if (ka === 'clapper' || kb === 'clapper') { Sfx.knock(vol * 0.6); return; }
+    if ((ka === 'domino' || ka === 'book') && (kb === 'domino' || kb === 'book')) {
+      var small = Math.min(a.game.h || 100, b.game.h || 100);
+      Sfx.clack(clamp(180 / small, 0.9, 2.2), vol);
+      return;
+    }
+    if (ka === 'domino' || ka === 'book' || kb === 'domino' || kb === 'book') {
+      var one = ka === 'domino' || ka === 'book' ? a : b;
+      Sfx.clack(clamp(180 / (one.game.h || 100), 0.9, 2.0), vol * 0.55);
+      return;
+    }
+    Sfx.tick();
+  }
+  function onStage(ev) {
+    fired[ev.id] = ev.t; fireFx[ev.id] = time;
+    var n = STAGES.findIndex(function (s) { return s.id === ev.id; });
+    var steps = trackerEl.children, marked = false;
+    for (var i = 0; i < steps.length; i++) {
+      var done = !!fired[STAGES[i].id];
+      steps[i].classList.toggle('done', done);
+      steps[i].classList.toggle('now', !done && !marked);
+      if (!done) marked = true;
+    }
+    Sfx.stepDing();
+    if (ev.id === 'bell') onBell();
+    else setStatus('Step <b>' + (n + 1) + ' of 12</b> \u2014 ' + STAGES[n].name + ' \u00b7 ' + (ev.t / 1000).toFixed(1) + ' s');
+  }
+  function setStatus(html) { statusEl.innerHTML = html; }
+  function onBell() {
+    if (state !== 'running') return;
+    state = 'done';
+    bellFx = time; wakeAt = time; signText = 'WIDE AWAKE!';
+    wakes++; localStorage.setItem('hamster-wakes', String(wakes));
+    Sfx.bell(1);
+    setTimeout(function () { Sfx.pop(); }, 150);
+    setTimeout(function () { Sfx.boing(); }, 450);
+    capGone = true; capFly = { x: 1690, y: 860, vx: 260, vy: -560, rot: 0, vr: 6 };
+    setTimeout(function () { burstConfetti(); Sfx.fanfare(); }, 1000);
+    var secs = (simTime).toFixed(1);
+    setTimeout(function () {
+      bannerLine.textContent = '12 steps \u00b7 ' + secs + ' seconds \u00b7 ' + wakes + (wakes === 1 ? ' waking' : ' wakings') + ' and counting';
+      bannerFact.textContent = FACTS[wakes % FACTS.length];
+      bannerEl.classList.add('show');
+      btnStart.classList.remove('running'); btnStart.classList.add('done'); btnStart.querySelector('.cap').textContent = 'Again!';
+      setStatus('<b>He\'s awake!</b> The whole machine took ' + secs + ' s. Press the red button to run it again.');
+    }, 1000);
+  }
+
+  // ------------------------------------------------------------------ machine lifecycle
+  function build() {
+    machine = M.build(Matter);
+    fired = {}; fireFx = {}; confetti = []; capFly = null; capGone = false; bellFx = -1; wakeAt = -1; signText = 'DO NOT DISTURB';
+    spin = { ball: 0, boulder: 0 }; lastPos = { ball: null, boulder: null }; pinT = -1; acc = 0; simTime = 0;
+    pinStart = { x: machine.pin.position.x, y: machine.pin.position.y, angle: machine.pin.angle };
+    machine.onHit(onHit);
+    var steps = trackerEl.children;
+    for (var i = 0; i < steps.length; i++) { steps[i].classList.remove('done', 'now'); }
+    bannerEl.classList.remove('show');
+    window.__exhibit = { machine: machine, state: function () { return state; }, fired: fired, simTime: function () { return simTime; }, confetti: function () { return confetti.length; }, sample: function () { return confetti.slice(0, 3).map(function (p) { return [Math.round(p.x), Math.round(p.y), +p.t.toFixed(2)]; }); } };
+  }
+  function start() {
+    if (state === 'running') return;
+    Sfx.ensure();
+    if (state === 'done') { reset(); setTimeout(reallyStart, 650); return; }
+    reallyStart();
+  }
+  function reallyStart() {
+    if (!machine.start()) return;
+    state = 'running'; pinT = 0;
+    btnStart.classList.remove('idle', 'done'); btnStart.classList.add('running'); btnStart.querySelector('.cap').textContent = 'zzz\u2026';
+    trackerEl.children[0].classList.add('now');
+    Sfx.tick();
+    setStatus('<b>Here we go.</b> Step 1 of 12 \u2014 the pin slips out\u2026');
+  }
+  function reset() {
+    if (state === 'running') { Sfx.tick(); }
+    build();
+    state = 'idle';
+    btnStart.classList.remove('running', 'done'); btnStart.classList.add('idle'); btnStart.querySelector('.cap').textContent = 'Wake him up';
+    setStatus('<b>Ready.</b> Press the red button to start the machine.');
+  }
+  function updateSpin() {
+    ['ball', 'boulder'].forEach(function (k) {
+      var b = machine[k], lp = lastPos[k];
+      if (lp) spin[k] += (b.position.x - lp.x) / b.circleRadius;
+      lastPos[k] = { x: b.position.x, y: b.position.y };
+    });
+  }
+
+  // ------------------------------------------------------------------ render
+  function render() {
+    ctx.setTransform(cv.width / W, 0, 0, cv.height / H, 0, 0);
+    ctx.drawImage(bg, 0, 0, W, H);
+    if (!machine) return;
+    // pipe is in the background; links behind bodies
+    drawLinks();
+    for (var i = 0; i < machine.bodies.length; i++) drawBody(machine.bodies[i]);
+    drawPlacards();
+    drawHamster();
+    drawCapFly();
+    drawBellFx();
+    drawConfetti();
+  }
+
+  // ------------------------------------------------------------------ main loop (fixed step; identical trajectory on every display)
+  function frame(now) {
+    requestAnimationFrame(frame);
+    var dt = lastT ? Math.min(0.1, (now - lastT) / 1000) : 0;
+    lastT = now; time += dt;
+    if (machine && state === 'running') {
+      acc += dt;
+      var n = 0;
+      while (acc >= STEP_S && n < 6) {
+        machine.step(M.STEP_MS); acc -= STEP_S; n++; simTime += STEP_S;
+        updateSpin();
+        var evs = machine.poll();
+        for (var i = 0; i < evs.length; i++) onStage(evs[i]);
+      }
+      if (acc >= STEP_S) acc = 0;   // after a long stall drop the backlog (same step sequence, no spiral of death)
+    } else if (machine && state === 'done') {
+      acc += dt; n = 0;
+      while (acc >= STEP_S && n < 6) { machine.step(M.STEP_MS); acc -= STEP_S; n++; simTime += STEP_S; updateSpin(); machine.poll(); }
+      if (acc >= STEP_S) acc = 0;
+    }
+    updateCosmetics(dt);
+    render();
+  }
+
+  // ------------------------------------------------------------------ UI
+  STAGES.forEach(function (s, i) {
+    var d = document.createElement('div'); d.className = 'step' + (s.id === 'bell' ? ' bell' : '');
+    var dot = document.createElement('div'); dot.className = 'dot'; dot.textContent = String(i + 1);
+    var SHORT = ['Button', 'Ramp', 'Drawbridge', 'Dominoes', 'Tee', 'Big drop', 'Bridge', 'Xylophone', 'Half-pipe', 'Library', 'Clapper', 'Bell'];
+    var lbl = document.createElement('div'); lbl.className = 'lbl'; lbl.textContent = SHORT[i];
+    d.appendChild(dot); d.appendChild(lbl); trackerEl.appendChild(d);
+  });
+  btnStart.addEventListener('click', function () { Sfx.ensure(); start(); });
+  btnReset.addEventListener('click', function () { Sfx.ensure(); reset(); });
+  btnMute.addEventListener('click', function () { Sfx.ensure(); Sfx.setMuted(!Sfx.muted); btnMute.textContent = Sfx.muted ? 'Sound off' : 'Sound on'; btnMute.classList.toggle('muted', Sfx.muted); });
+  window.addEventListener('keydown', function (e) {
+    if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); Sfx.ensure(); start(); }
+    else if (e.key === 'r' || e.key === 'R') { Sfx.ensure(); reset(); }
+    else if (e.key === 'm' || e.key === 'M') { btnMute.click(); }
+  });
+  document.addEventListener('visibilitychange', function () { lastT = 0; });
+
+  fit();
+  build(); reset();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

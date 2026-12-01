@@ -1,0 +1,1326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Hamster Hollow</title>
+<style>
+  :root{--bg:rgba(34,26,31,.84);--fg:#f6eee4;--muted:#bfb0a2;--accent:#f3b35b;--food:#e8a04c;--water:#5fb8e8;--energy:#b48be6;--social:#ef7a9a;--health:#7ed491;--danger:#ff6b6b}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;background:#1b1a24;color:var(--fg);font-family:"Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;font-size:14px}
+  #c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+  #c:active{cursor:grabbing}
+  #ui{position:fixed;inset:0;pointer-events:none;user-select:none}
+  .hidden{display:none!important}
+  .muted{color:var(--muted)}
+  .panel{position:absolute;background:var(--bg);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-radius:14px;padding:12px 14px;box-shadow:0 8px 28px rgba(0,0,0,.28),inset 0 0 0 1px rgba(255,255,255,.07);pointer-events:auto}
+  .title{font-weight:700;letter-spacing:.5px;font-size:12px;text-transform:uppercase;color:var(--accent);margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+  .title .day{color:var(--fg);font-weight:600;text-transform:none;letter-spacing:0}
+  #colony{left:14px;top:14px;width:290px}
+  .clock{display:flex;align-items:center;gap:8px;margin-bottom:10px;font-size:15px}
+  .clock b{font-variant-numeric:tabular-nums}
+  .res{display:flex;align-items:center;gap:8px;margin:6px 0}
+  .res .lbl{width:44px;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.5px}
+  .res.small{font-size:12px;margin-top:2px}
+  .bar{height:9px;background:rgba(255,255,255,.1);border-radius:5px;overflow:hidden;flex:1;min-width:60px}
+  .fill{height:100%;width:50%;border-radius:5px;transition:width .35s}
+  .fill.low{animation:pulse 1s infinite}
+  @keyframes pulse{0%,100%{filter:brightness(1)}50%{filter:brightness(1.6)}}
+  .pct{width:38px;text-align:right;font-variant-numeric:tabular-nums;font-size:12px;color:var(--muted)}
+  .pop{margin-top:8px;font-size:13px}
+  .pop b{font-size:18px;color:var(--accent)}
+  button{font:inherit;color:var(--fg);background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);border-radius:9px;padding:5px 10px;cursor:pointer;transition:background .15s,transform .1s}
+  button:hover{background:rgba(255,255,255,.16)}
+  button:active{transform:scale(.96)}
+  button.mini{padding:2px 8px;font-size:12px;border-radius:7px}
+  #controls{left:50%;top:14px;transform:translateX(-50%);display:flex;gap:8px;align-items:center;padding:8px 10px}
+  #controls .ico{width:36px;height:34px;display:flex;align-items:center;justify-content:center;padding:0;font-size:14px}
+  #controls .ico.on{background:var(--accent);color:#2a1d10;border-color:transparent}
+  .seg{display:flex;background:rgba(0,0,0,.25);border-radius:9px;padding:3px;gap:2px}
+  .seg button{border:none;background:transparent;padding:4px 10px;border-radius:7px;font-size:13px;font-variant-numeric:tabular-nums}
+  .seg button.on{background:var(--accent);color:#2a1d10;font-weight:700}
+  #stats{right:14px;top:14px;width:230px}
+  .grid{display:grid;grid-template-columns:auto auto;gap:4px 14px;font-size:13px}
+  .grid span{color:var(--muted)}
+  .grid b{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+  #achModal{position:absolute;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;pointer-events:auto}
+  #achPanel{position:relative;width:370px;max-width:calc(100vw - 28px)}
+  #achList{list-style:none;margin:4px 0 0;padding:0;font-size:13px;max-height:60vh;overflow:auto}
+  #achList li{padding:6px 0;border-top:1px solid rgba(255,255,255,.07);display:flex;gap:10px;align-items:flex-start;line-height:1.35}
+  #achList li.locked{opacity:.45}
+  #achList li .k{color:var(--accent)}
+  #feed{left:14px;bottom:14px;width:360px;max-width:calc(100vw - 28px)}
+  #feedList{list-style:none;margin:0;padding:0;max-height:200px;overflow:auto;font-size:12.5px}
+  #feedList li{padding:3px 0;display:flex;gap:8px;animation:slideIn .3s ease-out;line-height:1.35}
+  #feedList li .t{color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums;font-size:11.5px;padding-top:1px}
+  #feedList li.birth{color:#ffe4a8}
+  #feedList li.death{color:#d9c3c3}
+  #feedList li.rescue{color:#bde8ff}
+  @keyframes slideIn{from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:none}}
+  #card{right:14px;top:216px;width:290px;max-height:calc(100vh - 230px);overflow:auto}
+  .cardHead{display:flex;align-items:center;gap:8px;font-size:18px;font-weight:700}
+  .cardHead .dot{width:14px;height:14px;border-radius:50%;display:inline-block;box-shadow:0 0 0 2px rgba(255,255,255,.2)}
+  .cardHead .sex{font-size:15px;color:var(--muted)}
+  .cardHead .crown{color:var(--accent);font-size:18px}
+  .cardHead .mini{margin-left:auto}
+  .now{margin:8px 0 10px;padding:8px 10px;background:rgba(255,255,255,.06);border-radius:9px;font-size:13px}
+  .bars .res{margin:5px 0}
+  #cFamily,#cRecords{font-size:12px;line-height:1.5;margin-top:6px}
+  .row{display:flex;gap:8px;margin-top:10px}
+  .row button{flex:1;font-size:12.5px}
+  .row button.on{background:var(--accent);color:#2a1d10;border-color:transparent;font-weight:600}
+  #toasts{position:absolute;left:50%;top:76px;transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;align-items:center;width:min(520px,90vw)}
+  .toast{display:flex;gap:10px;align-items:center;background:var(--bg);backdrop-filter:blur(10px);border-radius:12px;padding:10px 16px;box-shadow:0 8px 28px rgba(0,0,0,.3),inset 0 0 0 1px rgba(255,255,255,.08);opacity:0;transform:translateY(-8px);transition:opacity .35s,transform .35s;font-size:13.5px;max-width:100%}
+  .toast.show{opacity:1;transform:none}
+  .toast .ico{font-size:20px}
+  .toast.ach{border-color:rgba(243,179,91,.5);color:#ffe4a8}
+  .toast.death{color:#e8d5d5}
+  #catchup{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--bg);backdrop-filter:blur(10px);border-radius:14px;padding:16px 24px;display:flex;align-items:center;gap:14px;font-size:15px}
+  #hint{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);font-size:12px;color:rgba(255,255,255,.75);background:rgba(0,0,0,.35);padding:6px 14px;border-radius:999px;white-space:nowrap;transition:opacity 1.5s;pointer-events:none}
+  #hint.fade{opacity:0}
+  #loading{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#1b1a24;color:var(--fg);z-index:10;font-size:15px}
+  .spinner{width:34px;height:34px;border-radius:50%;border:3px solid rgba(255,255,255,.15);border-top-color:var(--accent);animation:spin 1s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  #loading.error .spinner{display:none}
+  #loading.error div:last-child{color:var(--danger);max-width:520px;text-align:center;line-height:1.5}
+  @media (max-width:1100px){#feed{width:300px}}
+  @media (max-width:900px){#stats,#feed{display:none}#colony{width:250px}}
+</style>
+<script type="importmap">
+  { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
+</script>
+</head>
+<body>
+<div id="loading"><div class="spinner"></div><div id="loadingText">Waking the hamsters…</div></div>
+<canvas id="c"></canvas>
+<div id="ui">
+  <div id="colony" class="panel">
+    <div class="title"><span>Hamster Hollow</span><span class="day" id="dayLabel">Day 1</span></div>
+    <div class="clock"><span id="clockIcon">☀️</span><b id="clock">08:00</b><span class="muted" id="phase">Morning</span></div>
+    <div class="res"><span class="lbl">Food</span><div class="bar"><div class="fill" id="foodBar" style="background:var(--food)"></div></div><span class="pct" id="foodPct"></span><button class="mini" data-refill="food" title="Fill the food bowl">Fill</button></div>
+    <div class="res"><span class="lbl">Water</span><div class="bar"><div class="fill" id="waterBar" style="background:var(--water)"></div></div><span class="pct" id="waterPct"></span><button class="mini" data-refill="water" title="Refill the water bottle">Fill</button></div>
+    <div class="res small"><span class="lbl">Stash</span><span class="muted" id="stashN">0 seeds hoarded</span></div>
+    <div class="pop"><b id="popN">4</b> hamsters <span class="muted" id="popDetail"></span></div>
+  </div>
+
+  <div id="controls" class="panel">
+    <button id="btnPause" class="ico" title="Pause (Space)">❚❚</button>
+    <div class="seg" id="speedSeg">
+      <button data-speed="0.5">0.5×</button><button data-speed="1" class="on">1×</button><button data-speed="2">2×</button><button data-speed="4">4×</button>
+    </div>
+    <button id="btnSound" class="ico on" title="Sound (M)">🔊</button>
+    <button id="btnReset" class="ico" title="Start a new colony">↻</button>
+  </div>
+
+  <div id="stats" class="panel">
+    <div class="title"><span>Colony records</span></div>
+    <div class="grid">
+      <span>Births</span><b id="stBirths">0</b>
+      <span>Deaths</span><b id="stDeaths">0</b>
+      <span>Generation</span><b id="stGen">1</b>
+      <span>Most at once</span><b id="stMaxPop">4</b>
+      <span>Oldest ever</span><b id="stOldest">—</b>
+      <span>Longest run</span><b id="stRun">—</b>
+      <span id="achToggle" style="cursor:pointer">🏆 Trophies</span><b id="stAch">0 / 11</b>
+    </div>
+  </div>
+
+  <div id="achModal" class="hidden"><div class="panel" id="achPanel"><div class="title"><span>Trophies</span><button class="mini" id="achClose">✕</button></div><ul id="achList"></ul></div></div>
+
+  <div id="card" class="panel hidden">
+    <div class="cardHead"><span class="dot" id="cDot"></span><span class="name" id="cName"></span><span class="sex" id="cSex"></span><span class="crown hidden" id="cCrown">♛</span><button class="mini" id="btnClose" title="Close (Esc)">✕</button></div>
+    <div class="muted" id="cStage"></div>
+    <div class="muted" id="cCoat"></div>
+    <div class="now" id="cNow"></div>
+    <div class="bars">
+      <div class="res"><span class="lbl">Food</span><div class="bar"><div class="fill" id="cFood" style="background:var(--food)"></div></div><span class="pct" id="cFoodP"></span></div>
+      <div class="res"><span class="lbl">Water</span><div class="bar"><div class="fill" id="cWater" style="background:var(--water)"></div></div><span class="pct" id="cWaterP"></span></div>
+      <div class="res"><span class="lbl">Energy</span><div class="bar"><div class="fill" id="cEnergy" style="background:var(--energy)"></div></div><span class="pct" id="cEnergyP"></span></div>
+      <div class="res"><span class="lbl">Social</span><div class="bar"><div class="fill" id="cSocial" style="background:var(--social)"></div></div><span class="pct" id="cSocialP"></span></div>
+      <div class="res"><span class="lbl">Health</span><div class="bar"><div class="fill" id="cHealth" style="background:var(--health)"></div></div><span class="pct" id="cHealthP"></span></div>
+    </div>
+    <div class="muted" id="cFamily"></div>
+    <div class="muted" id="cRecords"></div>
+    <div class="row"><button id="btnFollow">📷 Following — tap for a free camera</button></div>
+  </div>
+
+  <div id="feed" class="panel"><div class="title"><span>Chronicle</span></div><ul id="feedList"></ul></div>
+  <div id="toasts"></div>
+  <div id="catchup" class="hidden"><div class="spinner"></div><div id="catchupText">Catching up…</div></div>
+  <div id="hint">Click a hamster to follow it · Click the bowl or bottle to refill · Drag to orbit · Scroll to zoom · Space to pause</div>
+</div>
+
+<script>
+  window.__errs = [];
+  window.addEventListener('error', (e) => {
+    window.__errs.push(String(e.message || e));
+    const l = document.getElementById('loading');
+    if (l && !l.classList.contains('hidden')) {
+      l.classList.add('error');
+      document.getElementById('loadingText').textContent = 'Could not start: ' + (e.message || 'unknown error') + ' — check the connection and reload.';
+    }
+  });
+  window.addEventListener('unhandledrejection', (e) => window.__errs.push('rejection: ' + String(e.reason)));
+  setTimeout(() => { const l = document.getElementById('loading'); if (l && !l.classList.contains('hidden') && !l.classList.contains('error')) document.getElementById('loadingText').textContent = 'Still loading Three.js from the CDN… check your connection and reload.'; }, 12000);
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+
+/* ================================================================ utils */
+const rnd = (a = 1, b) => (b === undefined ? Math.random() * a : a + Math.random() * (b - a));
+const rndInt = (a, b) => Math.floor(rnd(a, b + 1));
+const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+const lerp = (a, b, t) => a + (b - a) * t;
+const damp = (c, g, l, dt) => lerp(c, g, 1 - Math.exp(-l * dt));
+const smoothstep = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+const gauss = (m, s) => { let u = 0, v = 0; while (!u) u = Math.random(); while (!v) v = Math.random(); return m + s * Math.sqrt(-2 * Math.log(u)) * Math.cos(6.2831853 * v); };
+const angLerp = (a, b, t) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return a + d * t; };
+const pad2 = (n) => String(n).padStart(2, '0');
+const $ = (id) => document.getElementById(id);
+const fmtAge = (days) => { const d = Math.floor(days), h = Math.floor((days - d) * 24); return d > 0 ? `${d}d ${h}h` : `${h}h`; };
+const fmtDur = (sec) => { sec = Math.round(sec); const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60; return h ? `${h}h ${m}m` : m ? `${m}m ${s}s` : `${s}s`; };
+
+/* ============================================================ constants */
+const DAY = 240, HOUR = DAY / 24;              // one game day = 4 real minutes at 1x
+const CAP = 12, HARD_MAX = 16, MIN_POP = 3;    // population soft cap / hard cap / rescue floor
+const PUP_AGE = 1.5, JUV_AGE = 5, FERTILE_AGE = 6, ELDER_AGE = 20;   // in game days
+const GESTATION = 1.3 * DAY;
+const BOWL_MAX = 120, BOTTLE_MAX = 60, STASH_MAX = 24;
+const BOUNDS = { x: 4.65, z: 3.15 };
+const SAVE_KEY = 'hamster-hollow-save-v2';
+
+// cage layout (world units; x right, z toward the viewer)
+const L = {
+  house:  { x: -3.2, z: -1.8, hw: 1.2, hd: 0.95 },
+  doorOut:{ x: -3.2, z: -0.3 },
+  doorIn: { x: -3.2, z: -1.2 },
+  nests:  [{ x: -3.8, z: -2.2 }, { x: -2.6, z: -2.2 }, { x: -3.8, z: -1.45 }, { x: -2.6, z: -1.45 }],
+  wheel:  { x: 3.3, z: -2.4, r: 1.3, y: 1.58, w: 0.9, runY: 0.36 },
+  wheelOut:{ x: 3.3, z: -1.2 },
+  bowl:   { x: -1.9, z: 1.5 },
+  spout:  { x: 0.7, z: -2.62 },
+  stash:  { x: -0.9, z: -2.9 },
+  slide:  { rampStart: { x: 1.5, z: -0.8 }, rampTop: { x: 2.85, z: 0.25 }, platform: { x: 3.4, z: 0.3 },
+            slideStart: { x: 3.4, z: 0.95 }, slideEnd: { x: 3.4, z: 2.85 }, exit: { x: 3.4, z: 3.05 }, topY: 1.39 },
+};
+const EAT_SLOTS = [0, 72, 144, 216, 288].map((a) => { const r = (a * Math.PI) / 180; return { x: L.bowl.x + Math.cos(r) * 1.04, z: L.bowl.z + Math.sin(r) * 1.04, user: null }; });
+// spots where hamsters wait their turn for the bottle
+const WAIT_SPOTS = [[1.75, -2.35], [1.55, -1.35], [-0.25, -2.1], [1.9, -3.0], [-0.2, -3.05], [0.1, -1.55]].map(([x, z]) => ({ x, z }));
+const OBSTACLES = [{ x: L.bowl.x, z: L.bowl.z, r: 0.7 }, { x: L.wheel.x, z: L.wheel.z, r: 0.7 }, { x: 3.4, z: 0.3, r: 0.95 }, { x: 1.7, z: -0.65, r: 0.3 }, { x: L.stash.x, z: L.stash.z, r: 0.26 }];
+
+function hash2(x, y) { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); }
+function vnoise(x, y) { const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf); return lerp(lerp(hash2(xi, yi), hash2(xi + 1, yi), u), lerp(hash2(xi, yi + 1), hash2(xi + 1, yi + 1), u), v); }
+function bump(x, z) { return (vnoise(x * 0.9 + 10, z * 0.9 + 10) - 0.5) * 0.14 + (vnoise(x * 2.6 + 3, z * 2.6 + 3) - 0.5) * 0.05; }
+function floorY(x, z) { return 0.2 + bump(x, z); }
+function inHouseBox(x, z, m = 0) { const H = L.house; return Math.abs(x - H.x) < H.hw + m && Math.abs(z - H.z) < H.hd + m; }
+function freePoint(x, z, m = 0.3) { if (Math.abs(x) > BOUNDS.x - 0.05 || Math.abs(z) > BOUNDS.z - 0.05) return false; if (inHouseBox(x, z, m)) return false; for (const o of OBSTACLES) if (Math.hypot(x - o.x, z - o.z) < o.r + m) return false; return true; }
+function randomFloorPoint(m = 0.4) { for (let i = 0; i < 40; i++) { const x = rnd(-BOUNDS.x, BOUNDS.x), z = rnd(-BOUNDS.z, BOUNDS.z); if (freePoint(x, z, m)) return { x, z }; } return { x: 0, z: 0.5 }; }
+function segHitsBox(x0, z0, x1, z1, m) {
+  const H = L.house, minx = H.x - H.hw - m, maxx = H.x + H.hw + m, minz = H.z - H.hd - m, maxz = H.z + H.hd + m;
+  let t0 = 0, t1 = 1; const dx = x1 - x0, dz = z1 - z0;
+  if (Math.abs(dx) < 1e-9) { if (x0 < minx || x0 > maxx) return false; } else { let a = (minx - x0) / dx, b = (maxx - x0) / dx; if (a > b) [a, b] = [b, a]; t0 = Math.max(t0, a); t1 = Math.min(t1, b); if (t0 > t1) return false; }
+  if (Math.abs(dz) < 1e-9) { if (z0 < minz || z0 > maxz) return false; } else { let a = (minz - z0) / dz, b = (maxz - z0) / dz; if (a > b) [a, b] = [b, a]; t0 = Math.max(t0, a); t1 = Math.min(t1, b); if (t0 > t1) return false; }
+  return true;
+}
+
+function segHitsCircle(x0, z0, x1, z1, cx, cz, r) {
+  const dx = x1 - x0, dz = z1 - z0, l2 = dx * dx + dz * dz; const t = l2 < 1e-9 ? 0 : clamp(((cx - x0) * dx + (cz - z0) * dz) / l2, 0, 1);
+  return Math.hypot(cx - (x0 + dx * t), cz - (z0 + dz * t)) < r;
+}
+function atDoor(h) { const H = L.house; return Math.abs(h.x - H.x) < 0.7 && h.z > H.z - 0.2 && h.z < H.z + H.hd + 0.8; }
+
+const NAMES = [...new Set(('Mochi,Peanut,Biscuit,Cinnamon,Nugget,Pumpkin,Waffle,Coco,Hazel,Miso,Poppy,Clover,Bubbles,Nutmeg,Ginger,Pickle,Pepper,Sesame,Churro,Muffin,Bagel,Pretzel,Caramel,Latte,Almond,Cashew,Pistachio,Pecan,Acorn,Barley,Oats,Nacho,Dumpling,Pesto,Basil,Paprika,Vanilla,Strawberry,Blueberry,Raspberry,Currant,Apricot,Peach,Plum,Cherry,Mango,Fig,Olive,Kiwi,Melon,Cucumber,Zucchini,Carrot,Parsnip,Turnip,Radish,Beet,Kale,Arugula,Maple,Honey,Sugar,Sprinkles,Toffee,Fudge,Brownie,Cookie,Cupcake,Pancake,Crumpet,Scone,Tart,Truffle,Bonbon,Marzipan,Praline,Nougat,Cannoli,Tiramisu,Gelato,Sorbet,Sundae,Popsicle,Lemonade,Chai,Matcha,Espresso,Cappuccino,Macaroon,Brioche,Baklava,Pebble,Copper,Rusty,Sandy,Sooty,Birch,Willow,Juniper,Cedar,Aspen,Rowan,Holly,Ivy,Fern,Moss,Pebble,Hazel,Nori,Kimchi,Tofu,Wasabi,Gyoza,Ramen,Udon,Soba,Mochi,Taro,Boba,Pudding,Custard,Flan,Parfait,Cobbler,strudel,Eclair,Beignet,Falafel,Hummus,Tabbouleh,Quinoa,Couscous,Risotto,Polenta,Gnocchi,Pierogi,Knish,Strudel').split(',').map((s) => s[0].toUpperCase() + s.slice(1).toLowerCase()))];
+const NAME_PRE = ['Mo', 'Pep', 'Bis', 'Cin', 'Nu', 'Pum', 'Waf', 'Co', 'Ha', 'Mi', 'Po', 'Clo', 'Bu', 'Gi', 'Pi', 'Se', 'Chu', 'Muf', 'Ba', 'Pre', 'Ca', 'La', 'Al', 'Ca', 'Ta', 'Ki', 'Me', 'Cu', 'Ho', 'Su', 'To', 'Ma'];
+const NAME_SUF = ['chi', 'per', 'cuit', 'namon', 'gget', 'pkin', 'ffle', 'coa', 'zel', 'sore', 'ppya', 'verbud', 'bbles', 'ngerbread', 'ckles', 'same', 'rrito', 'fin', 'gela', 'tzel', 'ramelo', 'tteda', 'mondl', 'shewb', 'roo', 'wiberry', 'achee', 'llopy', 'ssant', 'pple', 'ach', 'mkins', 'ttuce', 'cumber', 'ttle', 'ndy', 'garplum', 'ffeep', 'rnflower', 'zelnut', 'netto', 'bbl', 'rrot', 'rnpudding', 'ppercorn', 'llyhoop', 'ttlebu', 'ybean', 'wberry', 'nnamon', 'lbud', 'rry'];
+const COATS = {
+  golden:    { name: 'Golden',       top: 0xd99a5b, belly: 0xf1e3cc },
+  cream:     { name: 'Cream',        top: 0xe6d2ad, belly: 0xf7efe2 },
+  cinnamon:  { name: 'Cinnamon',     top: 0xb9713f, belly: 0xe9d3bd },
+  black:     { name: 'Black',        top: 0x36323a, belly: 0x5a555f },
+  chocolate: { name: 'Chocolate',    top: 0x5e4030, belly: 0x8d6b55 },
+  grey:      { name: 'Dove Grey',    top: 0x9aa0ab, belly: 0xe9ebee },
+  white:     { name: 'Winter White', top: 0xf3efe6, belly: 0xfaf8f3 },
+  blue:      { name: 'Blue',         top: 0x7f8aa3, belly: 0xcdd2dd },
+  sable:     { name: 'Sable',        top: 0x7a5a46, belly: 0xd8c3a8 },
+  orange:    { name: 'Marmalade',    top: 0xd9782f, belly: 0xf2dcc0 },
+};
+const PATTERNS = ['solid', 'banded', 'banded', 'spotted'];
+const TRAITS = {
+  energetic: { name: 'Energetic',   wheel: 1.7, sleep: 0.7, dig: 1.0, social: 0.9, speed: 1.15, wheelDur: 1.6 },
+  lazy:      { name: 'Sleepy',      wheel: 0.5, sleep: 1.6, dig: 0.6, social: 0.9, speed: 0.85, wheelDur: 0.6 },
+  social:    { name: 'Affectionate',wheel: 0.9, sleep: 0.9, dig: 0.9, social: 1.9, speed: 1.0,  wheelDur: 1.0 },
+  curious:   { name: 'Curious',     wheel: 1.1, sleep: 0.8, dig: 1.6, social: 1.0, speed: 1.1,  wheelDur: 1.1 },
+  greedy:    { name: 'Greedy',      wheel: 0.9, sleep: 1.0, dig: 1.0, social: 0.8, speed: 1.0,  wheelDur: 1.0, hoard: 2.2, eat: 1.3 },
+  shy:       { name: 'Shy',         wheel: 1.3, sleep: 1.1, dig: 1.1, social: 0.45,speed: 0.95, wheelDur: 1.2 },
+};
+const ACH = {
+  firstLitter: 'First Litter — a pup was born in your colony',
+  dynasty5:    'Dynasty — generation 5 reached',
+  dynasty10:   'Old Blood — generation 10 reached',
+  elder30:     'Long Live the Elder — a hamster turned 30 days old',
+  marathon:    'Marathon — a hamster ran 1 km on the wheel',
+  fullHouse:   'Full House — 12 hamsters at once',
+  nightOwl:    'Night Owl — someone is running the wheel at 3 AM',
+  hoarder:     'Hoarder — 20 seeds stashed away',
+  rescue:      'Second Chance — the keeper brought home a rescue hamster',
+  day100:      'Centenary — the colony reached Day 100',
+  slides:      'Wheee! — 100 slides down the slide',
+};
+
+/* =============================================================== audio */
+const SFX = {
+  ctx: null, on: true,
+  ensure() { if (!this.ctx) { try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { /* no audio */ } } if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume(); },
+  tone(freq, dur, type = 'sine', gain = 0.06, when = 0, slide = 0) {
+    if (!this.on || !this.ctx) return; const t = this.ctx.currentTime + when;
+    const o = this.ctx.createOscillator(), g = this.ctx.createGain(); o.type = type; o.frequency.setValueAtTime(freq, t);
+    if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, freq + slide), t + dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(this.ctx.destination); o.start(t); o.stop(t + dur + 0.05);
+  },
+  click() { this.tone(1600, 0.06, 'triangle', 0.035, 0, -700); },
+  squeak() { this.tone(2400, 0.09, 'square', 0.015, 0, 900); },
+  birth() { [523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.28, 'sine', 0.05, i * 0.09)); },
+  death() { [440, 392, 330].forEach((f, i) => this.tone(f, 0.55, 'sine', 0.035, i * 0.22)); },
+  ach() { [784, 988, 1175, 1568].forEach((f, i) => this.tone(f, 0.3, 'triangle', 0.045, i * 0.09)); },
+  fill() { this.tone(500, 0.12, 'sine', 0.04, 0, 300); this.tone(700, 0.12, 'sine', 0.04, 0.1, 300); },
+};
+
+/* ============================================================== renderer */
+const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15;
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0xe9dcc4, 32, 90);
+const camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.1, 260);
+function onResize() { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); }
+addEventListener('resize', onResize); onResize();
+
+const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, near: 1, far: 50 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
+scene.add(sun, sun.target);
+const moon = new THREE.DirectionalLight(0x8fa6ff, 0.5); moon.position.set(-5, 9, 6); scene.add(moon);
+const hemi = new THREE.HemisphereLight(0xbfe3ff, 0x6b4b35, 0.7); scene.add(hemi);
+const lamp = new THREE.PointLight(0xffb070, 0, 18, 2); lamp.position.set(-4.3, 3.15, 2.85); scene.add(lamp);
+
+const std = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.9, flatShading: true, ...extra });
+const HIT_MAT = new THREE.MeshBasicMaterial({ visible: false });
+
+/* ============================================================== textures */
+function canvasTex(size, draw) { const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d'); draw(g, size); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
+function withDisc(draw) { return canvasTex(96, (g, s) => { g.fillStyle = 'rgba(255,255,255,0.92)'; g.beginPath(); g.arc(s / 2, s / 2, s * 0.47, 0, 6.3); g.fill(); g.lineWidth = 4; g.strokeStyle = 'rgba(90,70,60,0.5)'; g.stroke(); draw(g, s); }); }
+const TEX = {
+  zzz: canvasTex(128, (g, s) => { g.font = 'bold 100px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 10; g.strokeStyle = 'rgba(40,40,90,0.7)'; g.strokeText('Z', s / 2, s / 2); g.fillStyle = '#e8ecff'; g.fillText('Z', s / 2, s / 2); }),
+  heart: canvasTex(128, (g, s) => { g.fillStyle = '#ff5c8a'; g.beginPath(); g.moveTo(s / 2, s * 0.86); g.bezierCurveTo(s * 0.02, s * 0.5, s * 0.18, s * 0.08, s / 2, s * 0.3); g.bezierCurveTo(s * 0.82, s * 0.08, s * 0.98, s * 0.5, s / 2, s * 0.86); g.fill(); }),
+  crumb: canvasTex(64, (g, s) => { g.fillStyle = '#9c6b3a'; g.beginPath(); g.arc(s / 2, s / 2, s * 0.35, 0, 6.3); g.fill(); }),
+  drop: canvasTex(64, (g, s) => { g.fillStyle = '#8fd3f4'; g.beginPath(); g.moveTo(s / 2, s * 0.15); g.quadraticCurveTo(s * 0.85, s * 0.6, s / 2, s * 0.85); g.quadraticCurveTo(s * 0.15, s * 0.6, s / 2, s * 0.15); g.fill(); }),
+  shaving: canvasTex(64, (g, s) => { g.fillStyle = '#e3c79a'; g.fillRect(s * 0.15, s * 0.35, s * 0.7, s * 0.3); }),
+  spark: canvasTex(64, (g, s) => { g.fillStyle = '#fff4c2'; g.beginPath(); g.moveTo(s / 2, 0); g.lineTo(s * 0.6, s * 0.4); g.lineTo(s, s / 2); g.lineTo(s * 0.6, s * 0.6); g.lineTo(s / 2, s); g.lineTo(s * 0.4, s * 0.6); g.lineTo(0, s / 2); g.lineTo(s * 0.4, s * 0.4); g.closePath(); g.fill(); }),
+  glow: canvasTex(128, (g, s) => { const r = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.5, 'rgba(255,255,255,0.5)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, s, s); }),
+  dreamSeed: withDisc((g, s) => { g.fillStyle = '#8a5a2b'; g.beginPath(); g.ellipse(s / 2, s / 2, s * 0.3, s * 0.2, 0.6, 0, 6.3); g.fill(); }),
+  dreamWheel: withDisc((g, s) => { g.strokeStyle = '#3a9c8a'; g.lineWidth = 7; g.beginPath(); g.arc(s / 2, s / 2, s * 0.33, 0, 6.3); g.stroke(); g.beginPath(); g.moveTo(s / 2, s / 2); g.lineTo(s / 2 + s * 0.33, s / 2); g.moveTo(s / 2, s / 2); g.lineTo(s / 2, s / 2 + s * 0.33); g.stroke(); }),
+  dreamHeart: withDisc((g, s) => { g.fillStyle = '#ff5c8a'; g.beginPath(); g.moveTo(s / 2, s * 0.78); g.bezierCurveTo(s * 0.12, s * 0.5, s * 0.28, s * 0.18, s / 2, s * 0.36); g.bezierCurveTo(s * 0.72, s * 0.18, s * 0.88, s * 0.5, s / 2, s * 0.78); g.fill(); }),
+};
+function makeSprite(tex, size, color = 0xffffff, fog = true) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, color, fog })); s.scale.set(size, size, 1); return s; }
+
+/* ============================================================== particles */
+const PDEFS = {
+  crumb:   { tex: TEX.crumb,   size: 0.07, vy: 0.5,  spread: 0.5, g: 4, life: 0.7 },
+  drop:    { tex: TEX.drop,    size: 0.08, vy: 0.3,  spread: 0.2, g: 3, life: 0.6 },
+  heart:   { tex: TEX.heart,   size: 0.15, vy: 0.7,  spread: 0.15, g: 0, life: 1.3 },
+  shaving: { tex: TEX.shaving, size: 0.12, vy: 1.6,  spread: 0.8, g: 5, life: 0.8, rot: true },
+  sparkle: { tex: TEX.spark,   size: 0.2,  vy: 0.8,  spread: 0.6, g: 0, life: 1.0 },
+  spirit:  { tex: TEX.glow,    size: 0.6,  vy: 0.5,  spread: 0.05, g: 0, life: 3.0, color: 0xfff2cc },
+  bubble:  { tex: TEX.glow,    size: 0.08, vy: 0.6,  spread: 0.05, g: 0, life: 0.8, color: 0xbfe6ff },
+};
+class Particles {
+  constructor(n) { this.list = []; for (let i = 0; i < n; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false, opacity: 0 })); s.visible = false; scene.add(s); this.list.push({ s, life: 0, max: 1, v: new THREE.Vector3(), g: 0, kind: '' }); } }
+  emit(kind, pos, opts = {}) {
+    const p = this.list.find((p) => p.life <= 0); if (!p) return; const def = PDEFS[kind];
+    p.kind = kind; p.s.material.map = def.tex; p.s.material.color.set(def.color || 0xffffff); p.s.material.opacity = 1; p.s.material.rotation = def.rot ? rnd(6.28) : 0;
+    const sc = def.size * (opts.scale || 1) * rnd(0.8, 1.2); p.s.scale.set(sc, sc, 1); p.s.position.copy(pos);
+    p.v.set(rnd(-1, 1) * def.spread, def.vy * rnd(0.7, 1.3), rnd(-1, 1) * def.spread); if (opts.dir) p.v.addScaledVector(opts.dir, def.speed || 0);
+    p.life = p.max = def.life * rnd(0.8, 1.2); p.g = def.g; p.s.visible = true;
+  }
+  update(dt) {
+    for (const p of this.list) {
+      if (p.life <= 0) continue; p.life -= dt; if (p.life <= 0) { p.s.visible = false; continue; }
+      p.v.y -= p.g * dt; p.s.position.addScaledVector(p.v, dt);
+      if (p.kind === 'heart' || p.kind === 'spirit') p.s.position.x += Math.sin(p.life * 5) * dt * 0.3;
+      const t = p.life / p.max; p.s.material.opacity = t < 0.3 ? t / 0.3 : 1;
+    }
+  }
+}
+const particles = new Particles(110);
+function burst(kind, pos, n, scale = 1) { for (let i = 0; i < n; i++) particles.emit(kind, pos, { scale }); }
+
+/* ================================================================= world */
+let skyMat, stars, sunSprite, moonSprite, roof, windowMat, lanternMat, spinner, mound, kibbles = [], waterMesh, stashSeeds = [];
+const pickables = [];
+function buildWorld() {
+  skyMat = new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false,
+    uniforms: { top: { value: new THREE.Color(0x7ec3ea) }, bottom: { value: new THREE.Color(0xe9dcc4) } },
+    vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+    fragmentShader: 'uniform vec3 top; uniform vec3 bottom; varying vec3 vP; void main(){ float h = clamp(normalize(vP).y * 1.6 + 0.22, 0.0, 1.0); gl_FragColor = vec4(mix(bottom, top, pow(h, 0.8)), 1.0);\n#include <colorspace_fragment>\n}',
+  });
+  scene.add(new THREE.Mesh(new THREE.SphereGeometry(110, 24, 12), skyMat));
+  const sp = []; for (let i = 0; i < 260; i++) { const a = rnd(6.283), e = Math.acos(rnd(0.08, 1)), r = 100; sp.push(Math.cos(a) * Math.sin(e) * r, Math.cos(e) * r, Math.sin(a) * Math.sin(e) * r); }
+  stars = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(sp, 3)), new THREE.PointsMaterial({ color: 0xffffff, size: 2, sizeAttenuation: false, transparent: true, opacity: 0, depthWrite: false, fog: false }));
+  scene.add(stars);
+  sunSprite = makeSprite(TEX.glow, 18, 0xffe9a8, false); scene.add(sunSprite);
+  moonSprite = makeSprite(TEX.glow, 10, 0xdfe6ff, false); moonSprite.position.set(-34, 56, 40); scene.add(moonSprite);
+
+  const table = new THREE.Mesh(new THREE.BoxGeometry(46, 0.6, 36), std(0x7a5540, { flatShading: false, roughness: 0.85 })); table.position.y = -0.6; table.receiveShadow = true; scene.add(table);
+  const tray = new THREE.Mesh(new THREE.BoxGeometry(11, 0.5, 8), std(0x2f6672)); tray.position.y = -0.25; tray.receiveShadow = true; tray.castShadow = true; scene.add(tray);
+
+  // bedding
+  const bedGeo = new THREE.PlaneGeometry(10, 7, 50, 36); bedGeo.rotateX(-Math.PI / 2);
+  const pos = bedGeo.attributes.position, cols = []; const c1 = new THREE.Color(0xd9b98a), c2 = new THREE.Color(0xc7a36f), c3 = new THREE.Color(0xe8d1a6), tmp = new THREE.Color();
+  for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), z = pos.getZ(i); pos.setY(i, floorY(x, z)); const n = vnoise(x * 3.3 + 7, z * 3.3 + 7) - 0.5; tmp.copy(c1).lerp(n > 0 ? c3 : c2, Math.abs(n) * 1.6); cols.push(tmp.r, tmp.g, tmp.b); }
+  bedGeo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); bedGeo.computeVertexNormals();
+  const bed = new THREE.Mesh(bedGeo, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 1 })); bed.receiveShadow = true; scene.add(bed);
+
+  // loose shavings
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
+  const shCols = [0xe8d2a4, 0xd9bc8a, 0xc9a873, 0xf0dfb8].map((c) => new THREE.Color(c));
+  const shavings = new THREE.InstancedMesh(new THREE.BoxGeometry(0.22, 0.03, 0.07), std(0xffffff), 420);
+  for (let i = 0; i < 420; i++) { const x = rnd(-4.9, 4.9), z = rnd(-3.4, 3.4); q.setFromEuler(e.set(rnd(-0.3, 0.3), rnd(6.28), rnd(-0.3, 0.3))); v.set(x, floorY(x, z) + 0.02, z); m4.compose(v, q, one); shavings.setMatrixAt(i, m4); shavings.setColorAt(i, pick(shCols)); }
+  shavings.receiveShadow = true; scene.add(shavings);
+
+  // glass walls, frame, wire lid
+  const glassMat = new THREE.MeshPhysicalMaterial({ color: 0xd6efff, transparent: true, opacity: 0.1, roughness: 0.05, metalness: 0, side: THREE.DoubleSide, depthWrite: false });
+  const wallGeo = new THREE.PlaneGeometry(10, 3.4), sideGeo = new THREE.PlaneGeometry(7, 3.4);
+  for (const [g, x, z, ry] of [[wallGeo, 0, 3.5, 0], [wallGeo, 0, -3.5, 0], [sideGeo, -5, 0, Math.PI / 2], [sideGeo, 5, 0, Math.PI / 2]]) { const w = new THREE.Mesh(g, glassMat); w.position.set(x, 1.7, z); w.rotation.y = ry; scene.add(w); }
+  const frameMat = std(0x4b5059, { metalness: 0.5, roughness: 0.5 });
+  for (const [x, z] of [[-5, -3.5], [5, -3.5], [-5, 3.5], [5, 3.5]]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.1, 3.5, 0.1), frameMat); p.position.set(x, 1.75, z); p.castShadow = true; scene.add(p); }
+  const rimX = new THREE.BoxGeometry(10.1, 0.1, 0.1), rimZ = new THREE.BoxGeometry(0.1, 0.1, 7.1);
+  for (const y of [0, 3.45]) { for (const z of [-3.5, 3.5]) { const r = new THREE.Mesh(rimX, frameMat); r.position.set(0, y, z); scene.add(r); } for (const x of [-5, 5]) { const r = new THREE.Mesh(rimZ, frameMat); r.position.set(x, y, 0); scene.add(r); } }
+  const lid = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.016, 0.016, 7, 5), frameMat, 9);
+  for (let i = 0; i < 9; i++) { v.set(-5 + i * 1.25, 3.45, 0); q.setFromEuler(e.set(Math.PI / 2, 0, 0)); m4.compose(v, q, one); lid.setMatrixAt(i, m4); } scene.add(lid);
+  for (const z of [-2.3, 2.3]) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 10, 6), frameMat); b.rotation.z = Math.PI / 2; b.position.set(0, 3.47, z); scene.add(b); }
+  // night lantern hanging from the lid
+  lanternMat = new THREE.MeshStandardMaterial({ color: 0xffd9a0, emissive: 0xffb070, emissiveIntensity: 0, roughness: 0.4 });
+  const lantern = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 6), lanternMat); lantern.position.copy(lamp.position); scene.add(lantern);
+  const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.32, 4), frameMat); cord.position.copy(lamp.position).setY(3.3); scene.add(cord);
+
+  // house
+  const house = new THREE.Group(); house.position.set(L.house.x, 0.1, L.house.z); scene.add(house);
+  const wood = std(0xc9965a), woodDark = std(0xa8763f);
+  const body = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.3, 1.9), wood); body.position.y = 0.65; body.castShadow = body.receiveShadow = true; house.add(body);
+  for (const y of [0.35, 0.65, 0.95]) { const g = new THREE.Mesh(new THREE.BoxGeometry(2.42, 0.03, 1.92), woodDark); g.position.y = y; house.add(g); }
+  const door = new THREE.Mesh(new THREE.CircleGeometry(0.42, 16), std(0x241a14, { roughness: 1 })); door.position.set(0, 0.45, 0.955); house.add(door);
+  const arch = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.54, 16, 1, 0, Math.PI), woodDark); arch.position.set(0, 0.45, 0.965); house.add(arch);
+  const winFrame = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.54, 0.04), woodDark); winFrame.position.set(0.8, 0.8, 0.945); house.add(winFrame);
+  windowMat = new THREE.MeshStandardMaterial({ color: 0x3b2a20, emissive: 0xffb060, emissiveIntensity: 0, roughness: 0.6 });
+  const win = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.42, 0.06), windowMat); win.position.set(0.8, 0.8, 0.955); house.add(win);
+  const nest = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.0, 0.16, 12), std(0xf1e6d2)); nest.position.y = 0.08; house.add(nest);
+  for (let i = 0; i < 7; i++) { const f = new THREE.Mesh(new THREE.SphereGeometry(rnd(0.07, 0.12), 5, 4), std(0xfbf6ee)); const a = rnd(6.28); f.position.set(Math.cos(a) * rnd(0.6, 0.85), 0.17, Math.sin(a) * rnd(0.6, 0.85)); house.add(f); }
+  roof = new THREE.Group(); roof.position.y = 1.3; house.add(roof);
+  const shape = new THREE.Shape(); shape.moveTo(-1.2, 0); shape.lineTo(1.2, 0); shape.lineTo(0, 0.85); shape.closePath();
+  const roofGeo = new THREE.ExtrudeGeometry(shape, { depth: 2.8, bevelEnabled: false }); roofGeo.translate(0, 0, -1.4);
+  const roofMesh = new THREE.Mesh(roofGeo, std(0xc75b4f)); roofMesh.rotation.y = Math.PI / 2; roofMesh.castShadow = true; roof.add(roofMesh);
+  const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.5, 0.3), std(0x8a6a5a)); chimney.position.set(0.6, 0.45, -0.3); chimney.castShadow = true; roof.add(chimney);
+
+  // wheel
+  const wheelG = new THREE.Group(); wheelG.position.set(L.wheel.x, L.wheel.y, L.wheel.z); scene.add(wheelG);
+  spinner = new THREE.Group(); wheelG.add(spinner);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(1.3, 0.07, 6, 28), std(0x8fd3c4)); ring.castShadow = true; spinner.add(ring);
+  const rungGeo = new THREE.BoxGeometry(0.06, 0.06, L.wheel.w), rungMat = std(0xf4f1ea);
+  for (let i = 0; i < 16; i++) { const a = (i / 16) * 6.283; const r = new THREE.Mesh(rungGeo, rungMat); r.position.set(Math.cos(a) * 1.28, Math.sin(a) * 1.28, 0); r.rotation.z = a; spinner.add(r); }
+  const back = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.3, 0.04, 28), std(0xb9e4da)); back.rotation.x = Math.PI / 2; back.position.z = -L.wheel.w / 2; back.castShadow = true; spinner.add(back);
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.3, 10), frameMat); hub.rotation.x = Math.PI / 2; hub.position.z = -L.wheel.w / 2; spinner.add(hub);
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.5, 8), frameMat); post.position.set(0, -0.67, -L.wheel.w / 2 - 0.25); post.castShadow = true; wheelG.add(post);
+  const base = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.08, 0.8), frameMat); base.position.set(0, -1.42, -L.wheel.w / 2 - 0.1); base.castShadow = true; wheelG.add(base);
+  const arm = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.3), frameMat); arm.position.set(0, 0, -L.wheel.w / 2 - 0.12); wheelG.add(arm);
+
+  // food bowl
+  const bowlG = new THREE.Group(); bowlG.position.set(L.bowl.x, 0.1, L.bowl.z); scene.add(bowlG);
+  const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.5, 0.42, 12), std(0x6fb0b5)); bowl.position.y = 0.21; bowl.castShadow = bowl.receiveShadow = true; bowl.userData.pick = 'food'; bowlG.add(bowl); pickables.push(bowl);
+  const inner = new THREE.Mesh(new THREE.CylinderGeometry(0.66, 0.46, 0.4, 12), std(0x3f7a80)); inner.position.y = 0.25; bowlG.add(inner);
+  mound = new THREE.Mesh(new THREE.SphereGeometry(0.6, 9, 6), std(0xb8823f)); mound.position.y = 0.42; mound.castShadow = true; bowlG.add(mound);
+  const kGeo = new THREE.DodecahedronGeometry(0.075), kMats = [0x8a5a2b, 0xc8924a, 0x6b3f1d].map((c) => std(c));
+  for (let i = 0; i < 30; i++) { const k = new THREE.Mesh(kGeo, pick(kMats)); const a = rnd(6.283), el = rnd(0.15, 1.4); k.position.set(Math.cos(a) * Math.cos(el) * 0.56, Math.sin(el) * 0.3, Math.sin(a) * Math.cos(el) * 0.56); k.rotation.set(rnd(3), rnd(3), rnd(3)); mound.add(k); kibbles.push(k); }
+
+  // water bottle (hangs upside down on the back wall)
+  const bottleG = new THREE.Group(); bottleG.position.set(0.7, 0, -3.12); scene.add(bottleG);
+  const glassB = new THREE.MeshPhysicalMaterial({ color: 0xeaf6ff, transparent: true, opacity: 0.3, roughness: 0.1, side: THREE.DoubleSide, depthWrite: false });
+  const bottle = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 1.6, 12, 1, true), glassB); bottle.position.y = 2.2; bottle.userData.pick = 'water'; bottleG.add(bottle); pickables.push(bottle);
+  const bottleCap = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.05, 12), std(0x9ad0e8, { transparent: true, opacity: 0.6 })); bottleCap.position.y = 3.02; bottleG.add(bottleCap);
+  waterMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 1, 12), std(0x5fb8e8, { transparent: true, opacity: 0.85, flatShading: false })); bottleG.add(waterMesh);
+  const label = new THREE.Mesh(new THREE.CylinderGeometry(0.31, 0.31, 0.4, 12, 1, true), std(0xef7a9a, { side: THREE.DoubleSide })); label.position.y = 2.5; bottleG.add(label);
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.16, 0.22, 10), frameMat); cap.position.y = 1.3; bottleG.add(cap);
+  const spout = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.707, 6), frameMat); spout.position.set(0, 0.97, 0.25); spout.rotation.x = -Math.PI / 4; bottleG.add(spout);
+  const holder = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.3), frameMat); holder.position.set(0, 2.3, -0.28); bottleG.add(holder);
+
+  // slide
+  const S = L.slide;
+  const plat = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.2, 1.3), std(0xf4a261)); plat.position.set(3.4, 1.25, 0.3); plat.castShadow = plat.receiveShadow = true; scene.add(plat);
+  for (const [dx, dz] of [[-0.55, -0.55], [0.55, -0.55], [-0.55, 0.55], [0.55, 0.55]]) { const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.15, 6), frameMat); leg.position.set(3.4 + dx, 0.575, 0.3 + dz); leg.castShadow = true; scene.add(leg); }
+  const plank = (from, to, w, t, color) => { const len = from.distanceTo(to); const m = new THREE.Mesh(new THREE.BoxGeometry(w, t, len), std(color)); m.position.copy(from).add(to).multiplyScalar(0.5); m.lookAt(to); m.castShadow = m.receiveShadow = true; scene.add(m); return m; };
+  const A = new THREE.Vector3(S.rampStart.x, 0.26, S.rampStart.z), B = new THREE.Vector3(S.rampTop.x, S.topY, S.rampTop.z), C = new THREE.Vector3(S.slideStart.x, S.topY, S.slideStart.z), D = new THREE.Vector3(S.slideEnd.x, 0.26, S.slideEnd.z);
+  const ramp = plank(A, B, 0.7, 0.08, 0xe9c46a), rampLen = A.distanceTo(B);
+  for (let i = 1; i <= 4; i++) { const c = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.05, 0.06), std(0xb98a3a)); c.position.set(0, 0.06, -rampLen / 2 + (i * rampLen) / 5); ramp.add(c); }
+  const slide = plank(C, D, 0.9, 0.08, 0xe76f51);
+  for (const sx of [-0.44, 0.44]) { const r = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.16, C.distanceTo(D)), std(0xc85a42)); r.position.set(sx, 0.1, 0); slide.add(r); }
+  const rampPost = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.8, 6), frameMat); rampPost.position.set(2.17, 0.4, -0.28); scene.add(rampPost);
+
+  // seed stash
+  const stashG = new THREE.Group(); stashG.position.set(L.stash.x, floorY(L.stash.x, L.stash.z), L.stash.z); scene.add(stashG);
+  const seedGeo = new THREE.SphereGeometry(0.08, 5, 4), seedMat = std(0x8a5a2b);
+  for (let i = 0; i < STASH_MAX; i++) { const s = new THREE.Mesh(seedGeo, seedMat); const a = i * 2.3996, r = 0.1 + 0.13 * Math.sqrt(i); s.position.set(Math.cos(a) * r, 0.03 + Math.floor(i / 9) * 0.07, Math.sin(a) * r); s.scale.set(1, 0.7, 1.4); s.rotation.y = rnd(6.28); s.castShadow = true; s.visible = false; stashG.add(s); stashSeeds.push(s); }
+}
+
+/* ================================================================ hamster */
+class Hamster {
+  constructor(c, o) {
+    this.c = c; this.id = o.id ?? c.nextId++;
+    this.name = o.name ?? c.nameFor();
+    this.sex = o.sex || (Math.random() < 0.5 ? 'f' : 'm');
+    this.gen = o.gen ?? 1; this.mother = o.mother ?? null; this.father = o.father ?? null;
+    this.born = o.born ?? c.time; this.lifespan = o.lifespan ?? clamp(gauss(28, 3.5), 22, 36);
+    this.coat = o.coat ?? pick(Object.keys(COATS)); this.pattern = o.pattern ?? pick(PATTERNS); this.trait = o.trait ?? pick(Object.keys(TRAITS));
+    this.sizeVar = o.sizeVar ?? rnd(0.94, 1.06);
+    this.food = o.food ?? rnd(0.6, 0.95); this.water = o.water ?? rnd(0.6, 0.95); this.energy = o.energy ?? rnd(0.6, 0.95);
+    this.social = o.social ?? rnd(0.5, 0.9); this.fun = o.fun ?? rnd(0.5, 0.9); this.health = o.health ?? 1;
+    this.x = o.x ?? 0; this.z = o.z ?? 0; this.y = floorY(this.x, this.z); this.dir = o.dir ?? rnd(6.28);
+    this.state = 'idle'; this.stateT = 0; this.idleDur = rnd(0.5, 2); this.dur = 0; this.next = null;
+    this.path = []; this.pathI = 0; this.segX = this.x; this.segZ = this.z; this.segY = this.y; this.viaDoor = false; this.noAvoid = false; this.detourT = 0; this.speedOverride = 0;
+    this.bestD = Infinity; this.stuckT = 0; this.sidesteps = 0; this.gaveUp = false; this.stuck = 0; this.goal = null;
+    this.slot = -1; this.nest = -1; this.partner = null; this.conceived = false;
+    this.pregnant = o.pregnant ?? 0; this.litter = o.litter ?? 0; this.mateId = o.mateId ?? null; this.recover = o.recover ?? 0;
+    this.km = o.km ?? 0; this.hoarded = o.hoarded ?? 0; this.pups = o.pups ?? 0; this.slides = o.slides ?? 0; this.hoardDrive = o.hoardDrive ?? rnd(0.2, 0.6);
+    this.trips = 0; this.carrying = false; this.runDur = 0; this.runSpeed = 0; this.moving = 0; this.dead = false; this.deathCause = ''; this.adopted = !!o.adopted;
+  }
+  get age() { return (this.c.time - this.born) / DAY; }
+  get stage() { const a = this.age; return a < PUP_AGE ? 'pup' : a < JUV_AGE ? 'juvenile' : a < ELDER_AGE ? 'adult' : 'elder'; }
+  get fertile() { const a = this.age; return a >= FERTILE_AGE && a < this.lifespan - 2 && this.health > 0.4; }
+  get frail() { return this.age > this.lifespan - 3; }
+  get scale() { const a = this.age; return this.sizeVar * (a < PUP_AGE ? lerp(0.45, 0.75, a / PUP_AGE) : a < JUV_AGE ? lerp(0.75, 1, (a - PUP_AGE) / (JUV_AGE - PUP_AGE)) : 1); }
+  get inside() { const H = L.house; return this.x > H.x - H.hw && this.x < H.x + H.hw && this.z > H.z - H.hd && this.z < H.z + H.hd; }
+  get fixed() { return FIXED_STATES.has(this.state); }
+  walkSpeed() { let s = 1.5; if (this.stage === 'pup') s = 0.7; else if (this.stage === 'juvenile') s = 1.25; else if (this.stage === 'elder') s = 1.15; if (this.frail) s *= 0.75; if (this.health < 0.3) s *= 0.7; return s * TRAITS[this.trait].speed; }
+  canSocialize() { return ['idle', 'walk', 'groom', 'dig', 'search', 'searchWater'].includes(this.state) && !this.carrying && this.next !== 'birth' && this.next !== 'socialWait' && this.energy > 0.2 && this.health > 0.3; }
+  cause() { if (this.frail) return 'old age'; if (this.water <= 0) return 'thirst'; if (this.food <= 0) return 'starvation'; return 'illness'; }
+
+  enter(st, dur) { this.state = st; this.stateT = 0; this.next = null; this.moving = 0; this.speedOverride = 0; this.stuck = 0; this.slidePath = false; if (dur !== undefined) this.idleDur = dur; this.dur = dur ?? this.dur; }
+  release() {
+    if (this.slot >= 0) { EAT_SLOTS[this.slot].user = null; this.slot = -1; }
+    if (this.nest >= 0) { L.nests[this.nest].user = null; this.nest = -1; }
+    const c = this.c;
+    if (c.wheelUser === this) c.wheelUser = null;
+    if (c.slideUser === this) c.slideUser = null;
+    if (c.spoutUser === this) c.spoutUser = null;
+    const qi = c.spoutQueue.indexOf(this); if (qi >= 0) c.spoutQueue.splice(qi, 1);
+    this.partner = null; this.noAvoid = false;
+  }
+  goTo(x, z, opts = {}) {
+    const pt = { x, z }; if (opts.y !== undefined) pt.y = opts.y;
+    let pts = [];
+    if (this.inside && !opts.inside) pts = [{ ...L.doorIn }, { ...L.doorOut }];
+    else if (!this.inside && opts.inside) pts = [{ ...L.doorOut }, { ...L.doorIn }];
+    if (opts.via) pts = pts.concat(opts.via);
+    pts.push(pt);
+    this.path = pts; this.pathI = 0; this.segX = this.x; this.segZ = this.z; this.segY = this.y;
+    this.viaDoor = this.inside !== !!opts.inside; this.noAvoid = !!opts.noAvoid; this.detourT = 1; this.bestD = Infinity; this.stuckT = 0; this.sidesteps = 0; this.planDetour();
+    this.goal = { x, z, opts }; this.soft = !!opts.soft;
+  }
+  planDetour() {
+    if (this.viaDoor || this.noAvoid || this.inside || this.speedOverride) return;
+    const p = this.path[this.pathI]; if (!p || p.d) return;
+    const insert = (x, z) => {
+      if (Math.hypot(x - this.x, z - this.z) < 0.35) return false;            // already standing there
+      this.path.splice(this.pathI, 0, { x, z, d: 1 });
+      if (this.path.length - this.pathI > 8) { const last = this.path[this.path.length - 1]; this.path.length = this.pathI + 1; this.path.push(last); }   // never let helper points pile up
+      this.segX = this.x; this.segZ = this.z; this.segY = this.y; return true;
+    };
+    // the house: walk around one of its front corners (only corners that actually exist inside the cage)
+    if (segHitsBox(this.x, this.z, p.x, p.z, 0.38)) {
+      const H = L.house, c = 0.55;
+      const corners = [[H.x - H.hw - c, H.z + H.hd + c], [H.x + H.hw + c, H.z + H.hd + c], [H.x - H.hw - c, H.z - H.hd - c], [H.x + H.hw + c, H.z - H.hd - c]]
+        .map(([cx, cz]) => [clamp(cx, -BOUNDS.x + 0.1, BOUNDS.x - 0.1), clamp(cz, -BOUNDS.z + 0.1, BOUNDS.z - 0.1)]);
+      let best = null, bd = 1e9;
+      for (const [cx, cz] of corners) { if (!freePoint(cx, cz, 0.32) || segHitsBox(cx, cz, p.x, p.z, 0.3)) continue; const dd = Math.hypot(cx - this.x, cz - this.z) + Math.hypot(cx - p.x, cz - p.z); if (dd < bd) { bd = dd; best = [cx, cz]; } }
+      if (best) return insert(best[0], best[1]);
+    }
+    // round things (bowl, seed pile, ramp foot): step aside to the far side of the line instead of pushing into it head-on
+    for (const o of OBSTACLES) {
+      const R = o.r + 0.32; if (!segHitsCircle(this.x, this.z, p.x, p.z, o.x, o.z, R)) continue;
+      const dx = p.x - this.x, dz = p.z - this.z, len = Math.hypot(dx, dz) || 1, nx = dx / len, nz = dz / len;
+      const t = clamp((o.x - this.x) * nx + (o.z - this.z) * nz, 0, len), qx = this.x + nx * t, qz = this.z + nz * t;
+      const side = Math.sign(nx * (o.z - qz) - nz * (o.x - qx)) || 1;     // side of the travel line the obstacle sits on
+      for (const berth of [R, R + 0.35]) for (const s of [side, -side]) {   // waypoint on the opposite side (or either side with a wider berth) — only if a hamster can actually stand there
+        const wx = qx + nz * s * berth, wz = qz - nx * s * berth;
+        if (freePoint(wx, wz, 0.35) && (berth > R || !segHitsCircle(wx, wz, p.x, p.z, o.x, o.z, R - 0.02))) return insert(wx, wz);
+      }
+    }
+  }
+  walk(dt) {
+    if (this.pathI >= this.path.length) return true;
+    const p = this.path[this.pathI];
+    const dx = p.x - this.x, dz = p.z - this.z, d = Math.hypot(dx, dz);
+    const sp = this.speedOverride || this.walkSpeed(), step = sp * dt, last = this.pathI === this.path.length - 1;
+    // "soft" destinations (a stroll spot, a nest) count as reached from nearby — and from a little further when neighbours keep shoving — so nobody is pushed off their own goal
+    const tol = this.soft && last ? (this.stuckT > 1.5 ? 0.7 : 0.3) : 0;
+    if (d <= step + tol || d < 0.01) {
+      this.x = p.x; this.z = p.z; this.y = p.y !== undefined ? p.y : floorY(p.x, p.z); this.pathI++; this.segX = this.x; this.segZ = this.z; this.segY = this.y; this.planDetour();
+      this.bestD = Infinity; this.stuckT = 0;
+      return this.pathI >= this.path.length;
+    }
+    const f = step / d; this.x += dx * f; this.z += dz * f; this.dir = Math.atan2(dx, dz); this.moving = 1;
+    if (p.y !== undefined) { const total = Math.hypot(p.x - this.segX, p.z - this.segZ) || 1; this.y = lerp(this.segY, p.y, clamp(1 - (d - step) / total, 0, 1)); } else this.y = floorY(this.x, this.z);
+    this.detourT -= dt; if (this.detourT <= 0) { this.detourT = 1; this.planDetour(); }
+    // progress watchdog: if the distance to the waypoint stops shrinking, something is in the way
+    if (!this.noAvoid && !this.speedOverride) {
+      if (d < this.bestD - 0.05) { this.bestD = d; this.stuckT = 0; } else this.stuckT += dt;
+      if (this.stuckT > 1.5) {
+        this.stuckT = 0; this.bestD = Infinity;
+        if (p.d) { this.path.splice(this.pathI, 1); if (this.pathI >= this.path.length) return true; }        // a helper point that cannot be reached is simply dropped
+        else { this.sidesteps++; if (this.sidesteps > 4) { this.gaveUp = true; return true; } this.sidestep(); }
+      }
+    }
+    return false;
+  }
+  sidestep() {
+    const p = this.path[this.pathI], dx = p.x - this.x, dz = p.z - this.z, len = Math.hypot(dx, dz) || 1, nx = dx / len, nz = dz / len, s = Math.random() < 0.5 ? 1 : -1;
+    for (const side of [s, -s]) {
+      const wx = this.x + nz * side * 0.9, wz = this.z - nx * side * 0.9;
+      if (freePoint(wx, wz, 0.35)) return this.path.splice(this.pathI, 0, { x: wx, z: wz, d: 1 });
+      if (this.inside) { const H = L.house, cx = clamp(wx, H.x - H.hw + 0.15, H.x + H.hw - 0.15), cz = clamp(wz, H.z - H.hd + 0.15, H.z + H.hd - 0.15); if (Math.hypot(cx - this.x, cz - this.z) > 0.3) return this.path.splice(this.pathI, 0, { x: cx, z: cz, d: 1 }); }
+    }
+  }
+
+  update(dt) {
+    const c = this.c, st = this.state, night = c.isNight, pup = this.stage === 'pup';
+    let f = pup ? 0.045 : 0.06, w = pup ? 0.035 : 0.04, e = night ? 0.055 : 0.07;
+    if (st === 'run') { f += 0.12; e += 0.1; } else if (st === 'dig' || st === 'slide') e += 0.04;
+    const k = dt / HOUR;
+    this.food = clamp(this.food - f * k, 0, 1); this.water = clamp(this.water - w * k, 0, 1); this.social = clamp(this.social - 0.07 * k, 0, 1); this.fun = clamp(this.fun - 0.09 * k, 0, 1);
+    if (st === 'sleep') this.energy = clamp(this.energy + 0.12 * dt, 0, 1); else if (st === 'nurse') this.energy = clamp(this.energy + 0.3 * dt, 0, 1); else this.energy = clamp(this.energy - e * k, 0, 1);
+    this.hoardDrive = clamp(this.hoardDrive + k * (night ? 0.08 : 0.03) * (TRAITS[this.trait].hoard || 1), 0, 1);
+    if (this.recover > 0) this.recover -= dt;
+    let dh = 0;
+    if (this.food <= 0) dh -= pup ? 0.09 : 0.06;
+    if (this.water <= 0) dh -= 0.1;
+    if (this.frail) dh -= 0.01 * (this.age - this.lifespan + 3);
+    if (dh === 0 && this.food > 0.3 && this.water > 0.3) dh = 0.08;
+    this.health = clamp(this.health + dh * k, 0, 1);
+    if (this.health <= 0) return c.kill(this, this.cause());
+    if (this.age >= this.lifespan) return c.kill(this, 'old age');
+    if (this.pregnant > 0) { this.pregnant -= dt; if (this.pregnant <= 0 && !(this.state === 'walk' && this.next === 'birth') && this.state !== 'birth') this.startBirth(); }
+    if (this.state !== 'idle') this.checkInterrupt();
+    this.stateT += dt; this.moving = 0;
+    // no ordinary activity lasts a minute and a half; if one does, something froze — drop it rather than let the hamster die on the spot
+    if (this.stateT > 90) { if (window.__dbg) window.__dbg(`state cap ${this.name} ${this.state}/${this.next} @${this.x.toFixed(2)},${this.z.toFixed(2)}`); this.release(); return this.enter('idle', 1); }
+    switch (this.state) {
+      case 'idle': if (this.stateT >= this.idleDur) this.decide(); break;
+      case 'walk': {
+        if (this.next === 'waitWater' && this.spoutTurn()) break;
+        const done = this.walk(dt);
+        if (done && this.gaveUp) { this.gaveUp = false; this.release(); this.enter('idle', 1); break; }   // could not get there — drop the errand
+        if (this.state === 'walk' && this.next === 'birth' && this.stateT > 25) this.enter('birth');
+        else if (done) this.enter(this.next || 'idle', 1);
+        else if (this.stateT > 40) {   // last-resort watchdog: a walk that never ends is re-planned, or given up
+          this.stuck = (this.stuck || 0) + 1;
+          if (window.__dbg) window.__dbg(`watchdog ${this.name} ${this.next} @${this.x.toFixed(2)},${this.z.toFixed(2)} inside=${this.inside} goal=${this.goal.x.toFixed(2)},${this.goal.z.toFixed(2)} via=${JSON.stringify(this.goal.opts)} path=${this.pathI}/${this.path.length} stuck=${this.stuck}`);
+          if (this.stuck > 2 || !this.goal) { this.stuck = 0; this.release(); this.enter('idle', 1); }
+          else { this.goTo(this.goal.x, this.goal.z, this.goal.opts); this.stateT = 0; }
+        }
+        break; }
+      case 'eat': this.doEat(dt); break;
+      case 'eatStash': this.doEatStash(dt); break;
+      case 'drink': this.doDrink(dt); break;
+      case 'waitWater': if (!this.spoutTurn() && (this.stateT > 30 || this.c.water <= 0.5 || this.water > 0.6)) { this.release(); this.enter('idle', 1); } else this.dir = Math.atan2(L.spout.x - this.x, L.spout.z - this.z); break;
+      case 'run': this.doRun(dt); break;
+      case 'leaveWheel': this.c.wheelUser = null; this.noAvoid = false; this.enter('idle', rnd(0.5, 1.5)); break;
+      case 'sleep': if (this.energy >= 0.97) { this.release(); this.enter('idle', rnd(0.5, 2)); } break;
+      case 'socialWait': this.doSocialWait(dt); break;
+      case 'social': this.doSocial(dt); break;
+      case 'slide': this.doSlide(dt); break;
+      case 'dig': if (this.stateT >= this.dur) this.enter('idle', rnd(0.5, 2)); else this.fun = clamp(this.fun + 0.03 * dt, 0, 1); break;
+      case 'groom': if (this.stateT >= this.dur) this.enter('idle', rnd(0.3, 1.5)); else { this.social = clamp(this.social + 0.03 * dt, 0, 1); this.fun = clamp(this.fun + 0.03 * dt, 0, 1); } break;
+      case 'takeSeed':
+        if (this.stateT >= 0.8) {
+          if (this.c.food >= 1) { this.c.food -= 1; this.carrying = true; this.goTo(L.stash.x + rnd(-0.25, 0.25), L.stash.z + rnd(0.35, 0.6), { noAvoid: true, soft: true }); this.enter('walk'); this.next = 'dropSeed'; }
+          else { this.release(); this.enter('idle', 1); }
+        } break;
+      case 'dropSeed':
+        if (this.stateT >= 0.5) {
+          this.c.stash = Math.min(STASH_MAX, this.c.stash + 1); this.hoarded++; this.carrying = false; this.fun = clamp(this.fun + 0.06, 0, 1); this.hoardDrive = Math.max(0, this.hoardDrive - 0.3); this.trips++;
+          this.release();
+          if (this.trips < 3 && this.hoardDrive > 0.35 && this.c.food > 5 && this.c.stash < STASH_MAX) this.startHoard(); else { this.trips = 0; this.enter('idle', rnd(0.5, 1.5)); }
+        } break;
+      case 'nurse':
+        if (this.stateT >= 4) { this.release(); this.enter('idle', rnd(1, 3)); }
+        else { const tf = Math.min(0.2 * dt, this.c.food); this.c.food -= tf; this.food = clamp(this.food + tf * 0.8, 0, 1); const tw = Math.min(0.15 * dt, this.c.water); this.c.water -= tw; this.water = clamp(this.water + tw, 0, 1); } break;
+      case 'birth': if (this.stateT >= 3) { this.c.giveBirth(this); this.release(); this.enter('sleep'); } break;
+      case 'search': case 'searchWater': if (this.stateT >= 2.5) this.enter('idle', rnd(1, 3)); break;
+    }
+  }
+
+  checkInterrupt() {
+    const c = this.c, s = this.state;
+    if (this.carrying || s === 'birth' || s === 'takeSeed' || s === 'dropSeed' || (s === 'walk' && this.next === 'birth')) return;
+    if (s === 'sleep') { if ((this.food < 0.05 && (c.food > 0 || c.stash > 0)) || (this.water < 0.05 && c.water > 0)) { this.release(); this.enter('idle', 0.2); } return; }
+    if (!['idle', 'walk', 'dig', 'groom', 'socialWait', 'search', 'searchWater'].includes(s)) return;
+    const n = s === 'walk' ? this.next : null;
+    if (this.stage === 'pup' && (this.water < 0.2 || this.food < 0.2) && c.food > 0 && c.water > 0) { if (n === 'nurse') return; this.release(); return this.startNurse(); }   // pups run to the nest to nurse rather than to the bottle
+    if (this.water < 0.12 && c.water > 0.5) { if (n === 'drink' || n === 'waitWater' || s === 'waitWater') return; this.release(); return this.startDrink(); }
+    if (this.food < 0.12 && (c.food > 0.5 || c.stash > 0)) { if (n === 'eat' || n === 'eatStash') return; this.release(); return c.food > 0.5 ? this.startEat() : this.startEatStash(); }
+    if (this.energy < 0.08) { if (n === 'sleep') return; this.release(); return this.startSleep(); }
+  }
+
+  decide() {
+    const c = this.c, night = c.isNight, a = this.age, tr = TRAITS[this.trait];
+    this.release();
+    if (a < PUP_AGE) {
+      if ((this.food < 0.5 || this.water < 0.5) && c.food > 0 && c.water > 0) return this.startNurse();
+      if (this.energy < 0.5 || Math.random() < 0.45) return this.startSleep();
+      return this.startWander(true);
+    }
+    const urg = (n) => (1 - n) * (1 - n);
+    const canEat = c.food > 0.5, canStash = c.stash > 0;
+    const S = [];
+    S.push(['eat', urg(this.food) * 1.3 * (canEat ? 1 : canStash ? 0.95 : 0) * (tr.eat || 1) + (this.food < 0.15 && canEat ? 1.5 : 0)]);
+    S.push(['drink', urg(this.water) * 1.3 * (c.water > 0.5 ? 1 : 0) + (this.water < 0.15 && c.water > 0.5 ? 2.5 : 0)]);   // critical thirst outranks everything
+    S.push(['sleep', urg(this.energy) * (night ? 0.5 : 1.7) * tr.sleep]);
+    const partner = c.findPartner(this);
+    S.push(['social', urg(this.social) * (partner ? 1.05 : 0.12) * tr.social]);
+    const canWheel = !c.wheelUser && a > 2.5 && this.energy > 0.2;
+    S.push(['wheel', (urg(this.fun) * 0.8 + 0.12) * (night ? 1.6 : 0.8) * tr.wheel * (canWheel ? 1 : 0)]);
+    const canSlide = !c.slideUser && a > 1.2 && this.energy > 0.25;
+    S.push(['slide', (urg(this.fun) * 0.6 + 0.14) * (a < 8 ? 1.5 : 0.6) * (canSlide ? 1 : 0)]);
+    S.push(['dig', (urg(this.fun) * 0.5 + 0.1) * tr.dig * (this.energy > 0.2 ? 1 : 0)]);
+    S.push(['hoard', this.hoardDrive * 0.85 * (c.food > 5 && c.stash < STASH_MAX && a > 2.5 && this.food > 0.4 ? (tr.hoard || 1) : 0)]);
+    S.push(['groom', 0.1 + urg(this.social) * 0.15]);
+    S.push(['wander', 0.14]);
+    if (!canEat && !canStash) S.push(['search', urg(this.food) * 0.6]);
+    if (c.water <= 0.5) S.push(['searchWater', urg(this.water) * 0.5]);
+    let best = 'idle', bs = 0.09;
+    for (const [k, v] of S) { const s = v * rnd(0.85, 1.15); if (s > bs) { bs = s; best = k; } }
+    switch (best) {
+      case 'eat': return canEat ? this.startEat() : this.startEatStash();
+      case 'drink': return this.startDrink();
+      case 'sleep': return this.startSleep();
+      case 'social': return this.startSocial(partner);
+      case 'wheel': return this.startWheel();
+      case 'slide': return this.startSlide();
+      case 'dig': return this.startDig();
+      case 'hoard': return this.startHoard();
+      case 'groom': return this.enter('groom', rnd(2, 4));
+      case 'wander': return this.startWander(false);
+      case 'search': return this.startSearch('search');
+      case 'searchWater': return this.startSearch('searchWater');
+      default: this.enter('idle', rnd(1, 3));
+    }
+  }
+
+  startWander(near) {
+    let p;
+    if (near || this.stage === 'pup') { const a = rnd(6.28), r = rnd(0.5, 2.0); p = { x: clamp(L.doorOut.x + Math.cos(a) * r, -BOUNDS.x, BOUNDS.x), z: clamp(L.doorOut.z + 0.5 + Math.abs(Math.sin(a)) * r, -BOUNDS.z, BOUNDS.z) }; if (!freePoint(p.x, p.z, 0.45)) p = randomFloorPoint(0.45); }
+    else p = randomFloorPoint();
+    this.goTo(p.x, p.z, { soft: true }); this.enter('walk'); this.next = 'idle'; this.idleDur = rnd(0.6, 2.5);
+  }
+  startEat() {
+    const s = EAT_SLOTS.findIndex((s) => !s.user);
+    if (s < 0) { this.enter('idle', rnd(1, 2)); return; }
+    EAT_SLOTS[s].user = this; this.slot = s; this.goTo(EAT_SLOTS[s].x, EAT_SLOTS[s].z, { soft: true }); this.enter('walk'); this.next = 'eat';
+  }
+  doEat(dt) {
+    if (this.stateT > 12 || this.food > 0.95 || this.c.food <= 0) { this.release(); return this.enter('idle', rnd(0.5, 1.5)); }
+    const take = Math.min(0.45 * dt, this.c.food); this.c.food -= take; this.food = clamp(this.food + take * 0.25, 0, 1);
+    this.dir = Math.atan2(L.bowl.x - this.x, L.bowl.z - this.z);
+  }
+  startEatStash() { this.goTo(L.stash.x + rnd(-0.3, 0.3), L.stash.z + rnd(0.35, 0.65), { noAvoid: true, soft: true }); this.enter('walk'); this.next = 'eatStash'; }
+  doEatStash(dt) {
+    if (this.stateT > 8 || this.food > 0.95 || this.c.stash <= 0) { this.release(); return this.enter('idle', rnd(0.5, 1.5)); }
+    const take = Math.min(0.5 * dt, this.c.stash); this.c.stash -= take; this.food = clamp(this.food + take * 0.22, 0, 1);
+    this.dir = Math.atan2(L.stash.x - this.x, L.stash.z - this.z);
+  }
+  startDrink() {
+    const c = this.c;
+    if (c.spoutUser === this) return;
+    if (!c.spoutUser && c.spoutQueue.length === 0) { c.spoutUser = this; this.goTo(L.spout.x + rnd(-0.1, 0.1), L.spout.z, { soft: true }); this.enter('walk'); this.next = 'drink'; return; }
+    if (!c.spoutQueue.includes(this)) c.spoutQueue.push(this);            // the bottle is taken: line up at a waiting spot
+    const spot = WAIT_SPOTS[c.spoutQueue.indexOf(this) % WAIT_SPOTS.length];
+    this.goTo(spot.x + rnd(-0.1, 0.1), spot.z + rnd(-0.1, 0.1), { soft: true }); this.enter('walk'); this.next = 'waitWater';
+  }
+  spoutTurn() {
+    const c = this.c;
+    if (c.spoutUser || c.spoutQueue[0] !== this) return false;
+    c.spoutQueue.shift(); c.spoutUser = this; this.goTo(L.spout.x + rnd(-0.1, 0.1), L.spout.z, { soft: true }); this.enter('walk'); this.next = 'drink'; return true;
+  }
+  doDrink(dt) {
+    if (this.stateT > 4 || this.water > 0.95 || this.c.water <= 0) { this.c.spoutUser = null; return this.enter('idle', rnd(0.5, 1.5)); }
+    const take = Math.min(0.35 * dt, this.c.water); this.c.water -= take; this.water = clamp(this.water + take * 1.2, 0, 1); this.dir = Math.PI;
+  }
+  startSleep() {
+    const n = L.nests.findIndex((s) => !s.user);
+    if (n >= 0 && (this.inside || this.stage === 'pup' || Math.random() < 0.85)) { L.nests[n].user = this; this.nest = n; this.goTo(L.nests[n].x + rnd(-0.12, 0.12), L.nests[n].z + rnd(-0.12, 0.12), { inside: true, soft: true }); }
+    else { const p = randomFloorPoint(0.6); this.goTo(p.x, p.z, { soft: true }); }
+    this.enter('walk'); this.next = 'sleep';
+  }
+  startWheel() {
+    this.c.wheelUser = this; this.runSpeed = 2.0 + TRAITS[this.trait].wheel * 0.5 + rnd(-0.2, 0.2); this.runDur = rnd(12, 35) * TRAITS[this.trait].wheelDur;
+    this.goTo(L.wheel.x, L.wheel.z, { via: [{ ...L.wheelOut }], noAvoid: true }); this.enter('walk'); this.next = 'run';
+  }
+  doRun(dt) {
+    this.x = L.wheel.x; this.z = L.wheel.z; this.y = L.wheel.runY; this.dir = Math.PI / 2; this.moving = 2;
+    this.c.wheelOmega = this.runSpeed / L.wheel.r; this.km += (this.runSpeed * dt) / 1000; this.fun = clamp(this.fun + 0.02 * dt, 0, 1);
+    if (this.km >= 1) this.c.unlock('marathon');
+    const h = this.c.hour; if (h >= 1 && h < 5) this.c.unlock('nightOwl');
+    if (this.stateT > this.runDur || this.fun > 0.98 || this.energy < 0.12 || this.food < 0.08 || this.water < 0.08) { this.goTo(L.wheelOut.x, L.wheelOut.z, { noAvoid: true }); this.enter('walk'); this.next = 'leaveWheel'; }
+  }
+  startSlide() {
+    const S = L.slide; this.c.slideUser = this;
+    this.goTo(S.slideStart.x, S.slideStart.z, { via: [{ ...S.rampStart }, { x: S.rampTop.x, z: S.rampTop.z, y: S.topY }, { x: S.platform.x, z: S.platform.z, y: S.topY }], y: S.topY, noAvoid: true });
+    this.enter('walk'); this.next = 'slide';
+  }
+  doSlide(dt) {
+    if (!this.slidePath) {   // set up the ride once, when the hamster steps onto the chute
+      const S = L.slide; this.speedOverride = 3.2; this.path = [{ x: S.slideEnd.x, z: S.slideEnd.z, y: 0.26 }, { x: S.exit.x, z: S.exit.z }];
+      this.pathI = 0; this.segX = this.x; this.segZ = this.z; this.segY = this.y; this.slidePath = true;
+    }
+    if (this.walk(dt)) { this.c.slideUser = null; this.fun = clamp(this.fun + 0.3, 0, 1); this.slides++; this.c.stats.slides++; this.enter('idle', rnd(0.5, 2)); }
+  }
+  startDig() { const p = randomFloorPoint(0.6); this.goTo(p.x, p.z, { soft: true }); this.enter('walk'); this.next = 'dig'; this.dur = rnd(4, 7); }
+  startHoard() {
+    const s = EAT_SLOTS.findIndex((s) => !s.user);
+    if (s < 0 || this.c.food < 1) { this.trips = 0; return this.enter('idle', rnd(1, 2)); }
+    EAT_SLOTS[s].user = this; this.slot = s; this.goTo(EAT_SLOTS[s].x, EAT_SLOTS[s].z, { soft: true }); this.enter('walk'); this.next = 'takeSeed';
+  }
+  startSocial(partner) {
+    if (!partner || !partner.canSocialize()) { this.enter('idle', rnd(0.5, 1.5)); return; }
+    partner.release(); partner.enter('walk'); partner.next = 'socialWait';
+    let mx = (this.x + partner.x) / 2, mz = (this.z + partner.z) / 2;
+    if (this.inside !== partner.inside) { mx = L.doorOut.x; mz = L.doorOut.z + 0.4; }
+    const ang = Math.atan2(partner.z - this.z, partner.x - this.x), ox = Math.cos(ang) * 0.5, oz = Math.sin(ang) * 0.5;
+    for (let i = 0; i < 4 && !(freePoint(mx - ox, mz - oz, 0.4) && freePoint(mx + ox, mz + oz, 0.4)); i++) { const p = randomFloorPoint(0.8); mx = p.x; mz = p.z; }   // both meeting spots must be standable
+    this.partner = partner; partner.partner = this;
+    this.goTo(mx - ox, mz - oz, { soft: true }); this.enter('walk'); this.next = 'socialWait';
+    partner.goTo(mx + ox, mz + oz, { soft: true });
+  }
+  doSocialWait(dt) {
+    const p = this.partner;
+    if (!p || p.dead || !['walk', 'socialWait', 'social'].includes(p.state) || (p.state === 'walk' && p.next !== 'socialWait')) { this.partner = null; return this.enter('idle', rnd(0.5, 2)); }
+    if (p.state === 'socialWait' || p.state === 'social') { this.conceived = false; return this.enter('social', 6); }
+    if (this.stateT > 12) { this.partner = null; return this.enter('idle', 1); }
+    this.dir = Math.atan2(p.x - this.x, p.z - this.z);
+  }
+  doSocial(dt) {
+    const p = this.partner;
+    if (!p || p.dead || (p.state !== 'social' && p.state !== 'socialWait')) { this.partner = null; return this.enter('idle', rnd(0.5, 2)); }
+    this.dir = Math.atan2(p.x - this.x, p.z - this.z);
+    if (!this.conceived) { this.conceived = true; this.c.tryConceive(this, p); }
+    this.social = clamp(this.social + 0.12 * dt, 0, 1); this.fun = clamp(this.fun + 0.02 * dt, 0, 1);
+    if (this.stateT >= this.dur) { this.partner = null; this.enter('idle', rnd(0.5, 2)); }
+  }
+  // the middle of the nest bed: a standable spot for a nursing mother or a birth when all four nest corners are taken
+  nestSpot() { const n = L.nests.findIndex((s) => !s.user); if (n >= 0) { L.nests[n].user = this; this.nest = n; const s = L.nests[n]; return { x: s.x + rnd(-0.12, 0.12), z: s.z + rnd(-0.12, 0.12) }; } return { x: L.house.x, z: L.house.z }; }
+  startNurse() {
+    const n = L.nests.findIndex((s) => !s.user);
+    if (n >= 0) { L.nests[n].user = this; this.nest = n; const s = L.nests[n]; this.goTo(s.x + rnd(-0.12, 0.12), s.z + rnd(-0.12, 0.12), { inside: true, soft: true }); }
+    else if (this.inside) return this.enter('nurse');                                                           // no free nest corner: nurse right where it stands
+    else this.goTo(L.doorOut.x + rnd(-0.3, 0.3), L.doorOut.z + 0.3, { soft: true });                             // or at the doorstep
+    this.enter('walk'); this.next = 'nurse';
+  }
+  startBirth() { this.release(); const s = this.nestSpot(); this.goTo(s.x, s.z, { inside: true, soft: true }); this.enter('walk'); this.next = 'birth'; }
+  startSearch(kind) { if (kind === 'search') this.goTo(EAT_SLOTS[this.id % 5].x, EAT_SLOTS[this.id % 5].z, { soft: true }); else this.goTo(L.spout.x + rnd(-0.1, 0.1), L.spout.z, { soft: true }); this.enter('walk'); this.next = kind; }
+}
+const FIXED_STATES = new Set(['run', 'slide', 'eat', 'eatStash', 'drink', 'waitWater', 'sleep', 'social', 'socialWait', 'dig', 'takeSeed', 'dropSeed', 'nurse', 'birth', 'search', 'searchWater', 'dead']);
+
+function resolveWorld(h) {
+  h.x = clamp(h.x, -BOUNDS.x, BOUNDS.x); h.z = clamp(h.z, -BOUNDS.z, BOUNDS.z);
+  if (h.noAvoid || h.speedOverride) return;
+  if (!h.inside) for (const o of OBSTACLES) { const dx = h.x - o.x, dz = h.z - o.z, d = Math.hypot(dx, dz), min = o.r + 0.3; if (d < min && d > 1e-4) { h.x = o.x + (dx / d) * min; h.z = o.z + (dz / d) * min; } }
+  const H = L.house, m = 0.3;
+  const corridor = h.viaDoor && Math.abs(h.x - H.x) < 0.6 && h.z > H.z + H.hd - 0.6;   // the doorway and the strip of floor in front of it
+  if (!h.inside && inHouseBox(h.x, h.z, m) && !corridor) {
+    const px = H.hw + m - Math.abs(h.x - H.x), pz = H.hd + m - Math.abs(h.z - H.z);
+    if (px < pz) h.x = H.x + Math.sign(h.x - H.x || 1) * (H.hw + m); else h.z = H.z + Math.sign(h.z - H.z || 1) * (H.hd + m);
+  }
+  // the house footprint plus the unwalkable slivers beside/behind it (where crowd pushes can squeeze a hamster through a wall): keep it inside the walls
+  if (h.x > -BOUNDS.x - 0.01 && h.x < H.x + H.hw && h.z < H.z + H.hd && h.z > -BOUNDS.z - 0.01) { h.x = clamp(h.x, H.x - H.hw + 0.05, H.x + H.hw - 0.05); h.z = Math.max(h.z, H.z - H.hd + 0.1); }
+}
+
+/* =========================================================== hamster view */
+const TMP1 = new THREE.Vector3(), TMP2 = new THREE.Vector3(), TMP3 = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+class HamsterView {
+  constructor(h) {
+    this.h = h; this.yaw = h.dir; this.ph = rnd(6.28); this.opacity = 1; this.fadeDone = false; this.deadReal = 0; this.fading = false;
+    this.p = { pitch: 0, sy: 1, sz: 1, roll: 0, eyes: 1, headTilt: 0, headYaw: 0, headY: 0, headZ: 0 };
+    this.sitT = rnd(1, 3); this.sitting = false; this.dreamT = rnd(4, 9); this.dreamOn = false; this.acc = {}; this.hopY = 0; this.hopV = 0; this.hopT = 0;
+    this.build(); scene.add(this.group);
+  }
+  mat(color, extra = {}) { const m = new THREE.MeshStandardMaterial({ color, flatShading: true, roughness: 0.9, ...extra }); this.mats.push(m); return m; }
+  build() {
+    const h = this.h, coat = COATS[h.coat]; this.mats = []; this.group = new THREE.Group();
+    const top = this.mat(coat.top), bellyMat = this.mat(coat.belly), pink = this.mat(0xe9a49e), dark = this.mat(0x231d20, { roughness: 0.35 }), white = this.mat(0xffffff);
+    this.body = new THREE.Group(); this.group.add(this.body);
+    const torso = new THREE.Mesh(new THREE.SphereGeometry(0.34, 8, 6), top); torso.scale.set(0.96, 0.8, 1.32); torso.position.y = 0.33; this.body.add(torso);
+    const rump = new THREE.Mesh(new THREE.SphereGeometry(0.29, 7, 5), top); rump.scale.set(0.9, 0.8, 0.95); rump.position.set(0, 0.35, -0.28); this.body.add(rump);
+    const bellyM = new THREE.Mesh(new THREE.SphereGeometry(0.3, 8, 6), bellyMat); bellyM.scale.set(0.8, 0.66, 1.15); bellyM.position.set(0, 0.22, 0.1); this.body.add(bellyM);
+    if (h.pattern === 'spotted') { const patch = new THREE.Mesh(new THREE.SphereGeometry(0.2, 7, 5), white); patch.scale.set(1, 0.35, 1.3); patch.position.set(0.08, 0.57, -0.1); this.body.add(patch); }
+    this.head = new THREE.Group(); this.head.position.set(0, 0.52, 0.46); this.body.add(this.head);
+    const skull = new THREE.Mesh(new THREE.SphereGeometry(0.27, 8, 6), top); skull.scale.set(1.0, 0.94, 1.0); this.head.add(skull);
+    const neck = new THREE.Mesh(new THREE.SphereGeometry(0.2, 7, 5), top); neck.scale.set(0.9, 0.8, 1); neck.position.set(0, -0.08, -0.16); this.head.add(neck);
+    const muzzle = new THREE.Mesh(new THREE.SphereGeometry(0.14, 7, 5), bellyMat); muzzle.scale.set(1.2, 0.78, 1); muzzle.position.set(0, -0.08, 0.21); this.head.add(muzzle);
+    for (const sx of [1, -1]) { const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.11, 6, 5), top); cheek.scale.set(0.85, 0.8, 0.9); cheek.position.set(0.18 * sx, -0.06, 0.12); this.head.add(cheek); }
+    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 4), pink); nose.position.set(0, -0.05, 0.35); this.head.add(nose);
+    const eyeGeo = new THREE.SphereGeometry(0.05, 6, 4); this.eyeL = new THREE.Mesh(eyeGeo, dark); this.eyeL.position.set(0.14, 0.05, 0.19); this.head.add(this.eyeL); this.eyeR = this.eyeL.clone(); this.eyeR.position.x = -0.14; this.head.add(this.eyeR);
+    for (const sx of [1, -1]) { const hl = new THREE.Mesh(new THREE.SphereGeometry(0.016, 4, 3), white); hl.position.set(0.153 * sx + (sx < 0 ? 0.026 : 0), 0.075, 0.228); this.head.add(hl); }
+    const earGeo = new THREE.SphereGeometry(0.105, 6, 4); this.earL = new THREE.Mesh(earGeo, top); this.earL.scale.set(1, 1.15, 0.5); this.earL.position.set(0.16, 0.24, -0.04); this.head.add(this.earL); this.earR = this.earL.clone(); this.earR.position.x = -0.16; this.head.add(this.earR);
+    const inGeo = new THREE.SphereGeometry(0.065, 5, 4); for (const sx of [1, -1]) { const inner = new THREE.Mesh(inGeo, pink); inner.scale.set(1, 1.15, 0.5); inner.position.set(0.16 * sx, 0.24, -0.01); this.head.add(inner); }
+    const wv = []; for (const sgn of [1, -1]) for (let i = -1; i <= 1; i++) wv.push(sgn * 0.15, -0.05, 0.28, sgn * 0.46, -0.04 + i * 0.055, 0.38 + i * 0.02);
+    this.whisk = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(wv, 3)), new THREE.LineBasicMaterial({ color: 0xf2ece4, transparent: true, opacity: 0.75 })); this.mats.push(this.whisk.material); this.head.add(this.whisk);
+    const pawGeo = new THREE.SphereGeometry(0.08, 6, 4); this.legs = [];
+    [[0.17, 0.1, 0.36], [-0.17, 0.1, 0.36], [0.2, 0.1, -0.3], [-0.2, 0.1, -0.3]].forEach((p) => { const m = new THREE.Mesh(pawGeo, bellyMat); m.scale.set(1, 0.7, 1.3); m.position.set(...p); m.userData.base = p; this.body.add(m); this.legs.push(m); });
+    const tail = new THREE.Mesh(new THREE.SphereGeometry(0.05, 5, 4), bellyMat); tail.position.set(0, 0.26, -0.47); this.body.add(tail);
+    this.seed = new THREE.Mesh(new THREE.SphereGeometry(0.07, 5, 4), this.mat(0x8a5a2b)); this.seed.scale.set(1, 0.7, 1.4); this.seed.position.set(0, -0.1, 0.4); this.seed.visible = false; this.head.add(this.seed);
+    const gold = new THREE.MeshStandardMaterial({ color: 0xf6c445, metalness: 0.5, roughness: 0.3, emissive: 0x5a3a00, flatShading: true }); this.mats.push(gold);
+    this.crown = new THREE.Group(); this.crown.add(new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.11, 0.09, 6, 1, true), gold));
+    for (let i = 0; i < 4; i++) { const s = new THREE.Mesh(new THREE.SphereGeometry(0.03, 4, 3), gold); const a = (i * Math.PI) / 2 + Math.PI / 4; s.position.set(Math.cos(a) * 0.12, 0.06, Math.sin(a) * 0.12); this.crown.add(s); }
+    this.crown.position.set(0, 0.26, -0.02); this.crown.visible = false; this.head.add(this.crown);
+    this.hit = new THREE.Mesh(new THREE.SphereGeometry(0.55, 6, 4), HIT_MAT); this.hit.position.set(0, 0.4, 0.05); this.hit.userData.h = h; this.group.add(this.hit); pickables.push(this.hit);
+    this.zzz = makeSprite(TEX.zzz, 0.5); this.zzz.position.set(0.3, 1.2, 0); this.zzz.visible = false; this.group.add(this.zzz);
+    this.dream = makeSprite(TEX.dreamSeed, 0.5); this.dream.position.set(0.5, 1.45, 0); this.dream.visible = false; this.group.add(this.dream);
+    this.group.traverse((o) => { if (o.isMesh && o !== this.hit) o.castShadow = true; });
+  }
+  setOpacity(o) {
+    if (!this.fading) { this.fading = true; for (const m of this.mats) { m.transparent = true; m.depthWrite = false; m.needsUpdate = true; } }
+    for (const m of this.mats) m.opacity = Math.max(0, o);
+  }
+  emitRate(dt, kind, interval, dx, dy, dz) {
+    this.acc[kind] = (this.acc[kind] || 0) + dt; if (this.acc[kind] < interval) return; this.acc[kind] = 0;
+    this.head.getWorldPosition(TMP1).add(TMP2.set(dx, dy, dz).applyAxisAngle(UP, this.yaw)); TMP3.set(Math.sin(this.yaw), 0, Math.cos(this.yaw));
+    particles.emit(kind, TMP1, { dir: TMP3, scale: this.h.scale });
+  }
+  update(dt, now) {
+    const h = this.h, g = this.group, p = this.p, st = h.state;
+    g.position.set(h.x, h.y, h.z); g.scale.setScalar(h.scale);
+    this.yaw = angLerp(this.yaw, h.dir, 1 - Math.exp(-14 * dt)); g.rotation.y = this.yaw;
+    this.ph += h.moving * dt * 14;
+    let pitch = 0, sy = 1, sz = 1, roll = 0, eyes = 1, headTilt = 0, legs = 0, bobAmp = 0, headY = 0, headZ = 0, headYaw = 0, lift = 0;
+    switch (st) {
+      case 'idle': case 'leaveWheel': case 'socialWait': case 'waitWater': case 'search': case 'searchWater':
+        this.sitT -= dt; if (this.sitT <= 0) { this.sitting = !this.sitting; this.sitT = this.sitting ? rnd(0.8, 1.8) : rnd(1.5, 3.5); }
+        if (this.sitting || st === 'socialWait' || st === 'waitWater') { pitch = -0.6; headYaw = Math.sin(now * 1.7 + h.id) * 0.35; } else { headYaw = Math.sin(now * 0.9 + h.id * 1.3) * 0.5; pitch = 0.12 + Math.sin(now * 3 + h.id) * 0.04; }
+        if (st === 'search' || st === 'searchWater') { pitch = 0.45; headYaw = Math.sin(now * 4) * 0.6; headZ = 0.05; }
+        break;
+      case 'walk': legs = 1; bobAmp = 0.035; pitch = 0.06; break;
+      case 'eat': case 'eatStash': case 'takeSeed': case 'dropSeed': pitch = 0.5; headY = -0.05; headZ = 0.04 + Math.abs(Math.sin(now * 14 + h.id)) * 0.05; this.emitRate(dt, 'crumb', 0.12, 0, -0.05, 0.35); break;
+      case 'drink': pitch = -0.85; headZ = 0.03 + Math.sin(now * 12) * 0.02; this.emitRate(dt, 'drop', 0.25, 0, 0.1, 0.3); break;
+      case 'run': legs = 2; pitch = 0.2; sz = 1.12; bobAmp = 0.03; break;
+      case 'sleep': case 'nurse': case 'birth': sy = 0.74; sz = 0.9; pitch = 0.28; headY = -0.12; headZ = -0.08; eyes = st === 'nurse' ? 1 : 0; sy *= 1 + Math.sin(now * 2.2 + h.id) * 0.035; break;
+      case 'social':
+        pitch = 0.1; headYaw = Math.sin(now * 6 + h.id) * 0.3;
+        this.hopT -= dt; if (this.hopT <= 0) { this.hopT = rnd(0.4, 1.2); this.hopV = 1.7; }
+        this.hopY = Math.max(0, this.hopY + this.hopV * dt); this.hopV -= 10 * dt; if (this.hopY <= 0) this.hopV = 0; lift = this.hopY;
+        this.emitRate(dt, 'heart', 0.9, 0, 0.6, 0); break;
+      case 'slide': pitch = 0.5; break;
+      case 'dig': pitch = 0.5; roll = Math.sin(now * 28 + h.id) * 0.07; lift = 0.08; this.emitRate(dt, 'shaving', 0.07, 0, -0.1, 0.45); break;
+      case 'groom': pitch = 0.25; headTilt = 0.7 + Math.sin(now * 18 + h.id) * 0.25; break;
+      case 'dead': roll = h.id % 2 ? 1.5 : -1.5; eyes = 0; break;
+    }
+    this.seed.visible = h.carrying;
+    const lam = st === 'dead' ? 5 : 12;
+    p.pitch = damp(p.pitch, pitch, lam, dt); p.sy = damp(p.sy, sy, 10, dt); p.sz = damp(p.sz, sz, 10, dt); p.roll = damp(p.roll, roll, st === 'dig' ? 30 : lam, dt);
+    p.eyes = damp(p.eyes, eyes, 12, dt); p.headTilt = damp(p.headTilt, headTilt, 14, dt); p.headYaw = damp(p.headYaw, headYaw, 8, dt); p.headY = damp(p.headY, headY, 10, dt); p.headZ = damp(p.headZ, headZ, 10, dt);
+    this.body.rotation.x = p.pitch; this.body.rotation.z = p.roll; this.body.scale.set(1, p.sy, p.sz);
+    this.body.position.y = Math.abs(Math.sin(this.ph)) * bobAmp + lift;
+    this.head.rotation.set(0, p.headYaw, p.headTilt); this.head.position.set(0, 0.52 + p.headY, 0.46 + p.headZ);
+    const eyeS = Math.max(0.12, p.eyes); this.eyeL.scale.y = this.eyeR.scale.y = eyeS;
+    if (st === 'slide') { this.legs[0].position.z = this.legs[0].userData.base[2] + 0.14; this.legs[1].position.z = this.legs[1].userData.base[2] + 0.14; this.legs[2].position.z = this.legs[2].userData.base[2] - 0.12; this.legs[3].position.z = this.legs[3].userData.base[2] - 0.12; }
+    else { const sw = Math.sin(this.ph) * 0.17 * legs; this.legs[0].position.z = this.legs[0].userData.base[2] + sw; this.legs[3].position.z = this.legs[3].userData.base[2] + sw; this.legs[1].position.z = this.legs[1].userData.base[2] - sw; this.legs[2].position.z = this.legs[2].userData.base[2] - sw; }
+    const sleeping = st === 'sleep'; this.zzz.visible = sleeping;
+    if (sleeping) {
+      this.zzz.position.y = 1.15 + Math.sin(now * 2) * 0.06; this.zzz.material.rotation = Math.sin(now * 1.5) * 0.15;
+      this.dreamT -= dt; if (this.dreamT <= 0) { this.dreamOn = !this.dreamOn; this.dreamT = this.dreamOn ? 3 : rnd(4, 10); if (this.dreamOn) this.dream.material.map = pick([TEX.dreamSeed, TEX.dreamWheel, TEX.dreamHeart]); }
+      this.dream.visible = this.dreamOn; this.dream.position.y = 1.45 + Math.sin(now * 1.3) * 0.04;
+    } else this.dream.visible = false;
+    if (st === 'dead') { this.deadReal += dt; if (this.deadReal > 1.5) { this.setOpacity(1 - (this.deadReal - 1.5) / 3); if (this.deadReal > 4.5) { this.fadeDone = true; g.visible = false; } } }
+  }
+  dispose() { scene.remove(this.group); this.group.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material && o.material !== HIT_MAT) o.material.dispose(); }); const i = pickables.indexOf(this.hit); if (i >= 0) pickables.splice(i, 1); }
+}
+
+/* ================================================================ colony */
+class Colony {
+  constructor() {
+    this.time = 8 * HOUR; this.nextId = 1; this.hamsters = []; this.corpses = [];
+    this.food = BOWL_MAX; this.water = BOTTLE_MAX; this.stash = 4; this.wheelUser = null; this.slideUser = null; this.spoutUser = null; this.spoutQueue = []; this.wheelOmega = 0;
+    this.stats = { births: 0, deaths: 0, litters: 0, maxPop: 0, maxGen: 1, oldestAge: 0, oldestName: '—', bestKm: 0, bestName: '—', rescues: 0, slides: 0 };
+    this.achievements = {}; this.nameCounts = {}; this.graveyard = []; this.events = []; this.lastKeeperDay = -1; this.onEvent = null; this.fx = { food: 0, water: 0 };
+    for (const s of EAT_SLOTS) s.user = null; for (const n of L.nests) n.user = null;
+  }
+  get pop() { return this.hamsters.length; }
+  get hour() { return (this.time / HOUR) % 24; }
+  get day() { return Math.floor(this.time / DAY); }
+  get isNight() { const h = this.hour; return h < 6 || h >= 20; }
+  emit(type, data) { if (this.onEvent) this.onEvent(type, data); }
+  log(text, kind = 'info') { this.events.push({ t: this.time, text, kind }); if (this.events.length > 80) this.events.shift(); this.emit('log', { text, kind, t: this.time }); }
+  unlock(id) { if (this.achievements[id]) return; this.achievements[id] = this.time; this.emit('ach', { id }); }
+  nameFor() {
+    const living = new Set(this.hamsters.map((h) => h.name));
+    const free = NAMES.filter((n) => !living.has(n));
+    for (let i = 0; i < 20; i++) { const base = free.length ? pick(free) : pick(NAME_PRE) + pick(NAME_SUF); const used = this.nameCounts[base] || 0; const name = used ? `${base} ${ROMAN[Math.min(used, 8)]}` : base; if (!living.has(name)) { this.nameCounts[base] = used + 1; return name; } }
+    return 'Hamster ' + this.nextId;
+  }
+  spawn(o) { const h = new Hamster(this, o); this.hamsters.push(h); h.view = new HamsterView(h); return h; }
+  found() {
+    const spots = [[-1, 0.8], [0.6, 0.2], [-3.2, -2.2], [2.2, 1.9]];
+    for (let i = 0; i < 4; i++) this.spawn({ sex: i % 2 ? 'm' : 'f', born: this.time - rnd(6, 12) * DAY, x: spots[i][0], z: spots[i][1] });
+    this.hamsters[0].pregnant = 0.4 * DAY; this.hamsters[0].litter = 4;
+    this.log('Four hamsters moved into the hollow.', 'info');
+  }
+  find(id) { return this.hamsters.find((h) => h.id === id) || this.graveyard.find((g) => g.id === id); }
+  nameOf(id) { const h = this.hamsters.find((x) => x.id === id); if (h) return h.name; const g = this.graveyard.find((x) => x.id === id); return g ? g.name + ' †' : 'unknown'; }
+  pendingPups() { return this.hamsters.reduce((s, h) => s + (h.pregnant > 0 ? h.litter : 0), 0); }
+  findPartner(h) {
+    const cands = this.hamsters.filter((o) => o !== h && !o.dead && o.canSocialize() && (o.stage === h.stage || (o.stage !== 'pup' && h.stage !== 'pup')) && !o.partner);
+    return cands.length ? pick(cands) : null;
+  }
+  step(dt) {
+    this.time += dt; this.wheelOmega = 0;
+    for (const h of this.hamsters.slice()) if (!h.dead) h.update(dt);
+    this.separate(); this.keeper(); this.checkAch();
+    if (this.fx.food > 0) this.fx.food -= dt; if (this.fx.water > 0) this.fx.water -= dt;
+    if (this.stats.maxPop < this.pop) this.stats.maxPop = this.pop;
+    for (const h of this.hamsters) { if (h.age >= 30) { this.unlock('elder30'); break; } }
+    for (const h of this.hamsters) if (!Number.isFinite(h.x + h.z + h.y)) this.recover(h);   // safety net: a hamster that ever lands on an invalid position is teleported back to the floor
+  }
+  recover(h) {
+    console.error('Recovered hamster from invalid position:', h.name, h.state, h.next, JSON.stringify(h.path));
+    if (window.__errs) window.__errs.push(`recovered ${h.name} from NaN in ${h.state}/${h.next}`);
+    this.releaseAll(h); const p = randomFloorPoint(); h.x = p.x; h.z = p.z; h.y = floorY(p.x, p.z); h.dir = rnd(6.28); h.path = []; h.pathI = 0; h.speedOverride = 0; h.enter('idle', 1);
+  }
+  releaseAll(h) { if (this.wheelUser === h) this.wheelUser = null; if (this.slideUser === h) this.slideUser = null; if (this.spoutUser === h) this.spoutUser = null; h.release(); }
+  separate() {
+    const hs = this.hamsters, n = hs.length;
+    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+      const a = hs[i], b = hs[j]; if (a.dead || b.dead || a.inside !== b.inside || atDoor(a) || atDoor(b)) continue;   // in the doorway hamsters squeeze past each other instead of jamming
+      const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz), min = 0.45 * (a.scale + b.scale);
+      if (!(d < min)) continue; const fa = a.fixed, fb = b.fixed; if (fa && fb) continue;
+      const push = (min - d) / (fa || fb ? 1 : 2), nx = d > 1e-4 ? dx / d : 1, nz = d > 1e-4 ? dz / d : 0;
+      if (!fa) { a.x -= nx * push; a.z -= nz * push; } if (!fb) { b.x += nx * push; b.z += nz * push; }
+    }
+    for (const h of hs) if (!h.dead) resolveWorld(h);
+  }
+  keeper() { if (this.hour >= 7.5 && this.lastKeeperDay !== this.day) { this.lastKeeperDay = this.day; this.visit(); } }
+  visit() {
+    if (this.food < BOWL_MAX * 0.6) { this.food = BOWL_MAX; this.fx.food = 1.5; this.log('The keeper filled the food bowl.'); }
+    if (this.water < BOTTLE_MAX * 0.6) { this.water = BOTTLE_MAX; this.fx.water = 1.5; this.log('The keeper refilled the water bottle.'); }
+    if (this.pop === 0) return this.adoptPair();
+    const room = HARD_MAX - this.pop - this.pendingPups();
+    if (room < 2) return;
+    const f = this.hamsters.some((h) => h.sex === 'f' && (h.fertile || h.age < FERTILE_AGE)), m = this.hamsters.some((h) => h.sex === 'm' && (h.fertile || h.age < FERTILE_AGE));
+    if (!f || !m) this.adopt(!f ? 'f' : 'm');
+    else if (this.pop < MIN_POP) this.adopt(Math.random() < 0.5 ? 'f' : 'm');
+  }
+  adopt(sex, quiet) {
+    const h = this.spawn({ sex, born: this.time - 6.5 * DAY, gen: 1, adopted: true, x: -4, z: 1.2 }); h.enter('idle', 1); this.stats.rescues++; this.unlock('rescue');
+    if (!quiet) { this.log(`The keeper brought home ${h.name}, a rescue hamster.`, 'rescue'); this.emit('rescue', { h }); }
+    return h;
+  }
+  adoptPair() { const a = this.adopt('f', true), b = this.adopt('m', true); this.log(`The cage had fallen silent. The keeper brought home two new hamsters: ${a.name} and ${b.name}.`, 'rescue'); this.emit('rescue', { h: a }); }
+  checkAch() { const s = this.stats; if (this.pop >= CAP) this.unlock('fullHouse'); if (this.stash >= 20) this.unlock('hoarder'); if (s.maxGen >= 5) this.unlock('dynasty5'); if (s.maxGen >= 10) this.unlock('dynasty10'); if (this.day >= 100) this.unlock('day100'); if (s.slides >= 100) this.unlock('slides'); }
+  tryConceive(a, b) {
+    const f = a.sex === 'f' ? a : b, m = f === a ? b : a;
+    if (f.sex !== 'f' || m.sex !== 'm' || !f.fertile || !m.fertile || f.pregnant > 0 || f.recover > 0) return;
+    const room = HARD_MAX - this.pop - this.pendingPups();
+    if (room < 1) return;
+    const crowd = clamp((HARD_MAX - this.pop) / 4, 0, 1);
+    if (Math.random() > (this.pop < 5 ? 0.8 : 0.5) * crowd) return;
+    f.pregnant = GESTATION * (this.pop < 5 ? 0.8 : 1); f.litter = Math.min(rndInt(3, 6) + (this.pop < 5 ? 2 : 0), room); f.mateId = m.id;
+  }
+  giveBirth(m) {
+    const n = Math.max(0, Math.min(m.litter, HARD_MAX - this.pop));
+    const father = m.mateId ? this.find(m.mateId) : null;
+    const names = [];
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2, r = 0.22 + (i % 2) * 0.18;
+      const coat = Math.random() < 0.5 || !father ? m.coat : father.coat; const mut = Math.random() < 0.08;
+      const pt = father && Math.random() < 0.5 ? father.pattern : m.pattern;
+      const pup = this.spawn({ sex: Math.random() < 0.5 ? 'f' : 'm', gen: m.gen + 1, mother: m.id, father: m.mateId, born: this.time, x: m.x + Math.cos(a) * r, z: m.z + Math.sin(a) * r,
+        coat: mut ? pick(Object.keys(COATS)) : coat, pattern: Math.random() < 0.1 ? pick(PATTERNS) : pt, trait: Math.random() < 0.6 ? pick([m.trait, father ? father.trait : m.trait]) : pick(Object.keys(TRAITS)),
+        lifespan: clamp(gauss((m.lifespan + (father ? father.lifespan : m.lifespan)) / 2, 3), 22, 36), energy: rnd(0.7, 1), food: rnd(0.6, 0.9), water: rnd(0.6, 0.9), sizeVar: clamp(gauss((m.sizeVar + (father ? father.sizeVar : m.sizeVar)) / 2, 0.03), 0.9, 1.1) });
+      pup.enter('sleep'); names.push(pup.name);
+    }
+    m.pregnant = 0; m.litter = 0; m.mateId = null; m.recover = 0.5 * DAY; m.pups += n; m.energy = Math.max(0.2, m.energy - 0.25);
+    if (n > 0) { this.stats.births += n; this.stats.litters++; if (m.gen + 1 > this.stats.maxGen) this.stats.maxGen = m.gen + 1; this.log(`${m.name} gave birth to ${n} ${n === 1 ? 'pup' : 'pups'}: ${names.join(', ')}`, 'birth'); this.emit('birth', { m, n, names }); this.unlock('firstLitter'); }
+  }
+  kill(h, cause) {
+    if (h.dead) return;
+    h.dead = true; h.state = 'dead'; h.deathCause = cause; h.carrying && (this.stash = Math.min(STASH_MAX, this.stash + 1)); h.carrying = false;
+    if (this.wheelUser === h) this.wheelUser = null; if (this.slideUser === h) this.slideUser = null; if (this.spoutUser === h) this.spoutUser = null;
+    h.release();
+    this.hamsters = this.hamsters.filter((x) => x !== h); this.corpses.push(h);
+    this.stats.deaths++;
+    this.graveyard.push({ id: h.id, name: h.name, sex: h.sex, gen: h.gen, age: h.age, cause, day: this.day, km: h.km, pups: h.pups, coat: h.coat, pattern: h.pattern, trait: h.trait, lifespan: h.lifespan, sizeVar: h.sizeVar }); if (this.graveyard.length > 300) this.graveyard.shift();
+    if (h.age > this.stats.oldestAge) { this.stats.oldestAge = h.age; this.stats.oldestName = h.name; }
+    if (h.km > this.stats.bestKm) { this.stats.bestKm = h.km; this.stats.bestName = h.name; }
+    this.log(`${h.name} passed away (${cause}, ${fmtAge(h.age)})`, 'death'); this.emit('death', { h, cause });
+    if (this.pop === 0) this.adoptPair();
+  }
+  removeCorpse(c) { c.view.dispose(); this.corpses = this.corpses.filter((x) => x !== c); }
+  refill(kind) { if (kind === 'food') { this.food = BOWL_MAX; this.fx.food = 1.5; this.log('You filled the food bowl.'); } else { this.water = BOTTLE_MAX; this.fx.water = 1.5; this.log('You refilled the water bottle.'); } SFX.fill(); }
+}
+const ROMAN = ['', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX'];
+
+/* ===================================================================== UI */
+const els = {};
+['dayLabel', 'clockIcon', 'clock', 'phase', 'foodBar', 'foodPct', 'waterBar', 'waterPct', 'stashN', 'popN', 'popDetail', 'stBirths', 'stDeaths', 'stGen', 'stMaxPop', 'stOldest', 'stRun', 'stAch', 'achList', 'achToggle', 'achModal', 'achClose',
+  'feedList', 'card', 'cDot', 'cName', 'cSex', 'cCrown', 'cStage', 'cCoat', 'cNow', 'cFood', 'cFoodP', 'cWater', 'cWaterP', 'cEnergy', 'cEnergyP', 'cSocial', 'cSocialP', 'cHealth', 'cHealthP', 'cFamily', 'cRecords', 'btnFollow', 'btnClose', 'toasts', 'hint', 'catchup', 'catchupText', 'btnPause', 'speedSeg', 'btnSound', 'btnReset', 'loading']
+  .forEach((id) => (els[id] = $(id)));
+const STATE_TEXT = { idle: 'Looking around', walk: 'On the way', eat: 'Eating from the bowl', eatStash: 'Eating from the stash', drink: 'Drinking from the bottle', waitWater: 'Waiting for a turn at the bottle', run: 'Running on the wheel', leaveWheel: 'Hopping off the wheel', sleep: 'Sleeping', socialWait: 'Waiting for a friend', social: 'Playing', slide: 'Sliding down', dig: 'Digging in the bedding', groom: 'Grooming', takeSeed: 'Picking up a seed', dropSeed: 'Stashing a seed', nurse: 'Nursing', birth: 'Giving birth', search: 'Sniffing the empty bowl', searchWater: 'Nibbling the empty spout' };
+const HEADING = { eat: 'the bowl', eatStash: 'the stash', drink: 'the bottle', waitWater: 'the water queue', sleep: 'a nest', run: 'the wheel', slide: 'the slide', dig: 'a dig spot', socialWait: 'a friend', takeSeed: 'the bowl', dropSeed: 'the stash', nurse: 'the nest', birth: 'the nest', leaveWheel: 'the wheel exit', idle: 'nowhere in particular', search: 'the empty bowl', searchWater: 'the spout' };
+const PHASES = (h) => (h < 5 ? 'Night' : h < 6 ? 'Dawn' : h < 11 ? 'Morning' : h < 14 ? 'Midday' : h < 17 ? 'Afternoon' : h < 20 ? 'Evening' : h < 21 ? 'Dusk' : 'Night');
+let selected = null, follow = true, catchup = false, awaySummary = null, hudT = 0;
+function setBar(bar, pct, v) { bar.style.width = (clamp(v, 0, 1) * 100).toFixed(0) + '%'; bar.classList.toggle('low', v < 0.2); if (pct) pct.textContent = Math.round(v * 100) + '%'; }
+function toast(kind, text, ms = 4500) {
+  const el = document.createElement('div'); el.className = 'toast ' + kind; const ico = document.createElement('span'); ico.className = 'ico'; ico.textContent = { birth: '🐣', death: '🕊️', ach: '🏆', rescue: '🏡', info: '🔔' }[kind] || '🔔';
+  const tx = document.createElement('span'); tx.textContent = text; el.append(ico, tx); els.toasts.appendChild(el);
+  while (els.toasts.children.length > 4) els.toasts.firstChild.remove();
+  requestAnimationFrame(() => el.classList.add('show')); setTimeout(() => { el.classList.remove('show'); setTimeout(() => el.remove(), 400); }, ms);
+}
+function renderFeed() {
+  const ul = els.feedList; ul.innerHTML = '';
+  for (const e of colony.events.slice(-9).reverse()) { const li = document.createElement('li'); li.className = e.kind; const t = document.createElement('span'); t.className = 't'; const day = Math.floor(e.t / DAY), hr = (e.t / HOUR) % 24; t.textContent = `D${day + 1} ${pad2(Math.floor(hr))}:${pad2(Math.floor((hr % 1) * 60))}`; const s = document.createElement('span'); s.textContent = e.text; li.append(t, s); ul.appendChild(li); }
+}
+function renderAch() {
+  const ul = els.achList; ul.innerHTML = ''; let n = 0;
+  for (const [id, text] of Object.entries(ACH)) { const li = document.createElement('li'); const got = !!colony.achievements[id]; if (got) n++; li.className = got ? '' : 'locked'; const k = document.createElement('span'); k.className = 'k'; k.textContent = got ? '🏆' : '🔒'; const s = document.createElement('span'); s.textContent = text; li.append(k, s); ul.appendChild(li); }
+  els.stAch.textContent = `${n} / ${Object.keys(ACH).length}`;
+}
+function select(h) { selected = h; setFollow(true); cam.distGoal = Math.min(cam.distGoal, 5.5); els.card.classList.remove('hidden', 'gone'); updateCard(true); SFX.squeak(); }
+function deselect() { selected = null; els.card.classList.add('hidden'); }
+function updateCard(full) {
+  const h = selected; if (!h) return;
+  if (full) { els.cName.textContent = h.name; els.cSex.textContent = h.sex === 'f' ? '♀' : '♂'; els.cDot.style.background = '#' + COATS[h.coat].top.toString(16).padStart(6, '0'); }
+  const st = h.stage; els.cStage.textContent = `${st[0].toUpperCase() + st.slice(1)} · ${fmtAge(h.age)} old · generation ${h.gen}${h.adopted ? ' · adopted' : ''}`;
+  els.cCoat.textContent = `${COATS[h.coat].name}${h.pattern === 'spotted' ? ' spotted' : h.pattern === 'solid' ? ' solid' : ''} · ${TRAITS[h.trait].name}${h.frail ? ' · frail' : ''}${h.pregnant > 0 ? ' · pregnant' : ''}`;
+  els.cNow.textContent = h.dead ? `Passed away (${h.deathCause})` : (h.state === 'social' && h.partner ? `Playing with ${h.partner.name}` : (h.state === 'walk' ? `Heading to ${HEADING[h.next] || 'somewhere'}` : STATE_TEXT[h.state] || h.state));
+  setBar(els.cFood, els.cFoodP, h.food); setBar(els.cWater, els.cWaterP, h.water); setBar(els.cEnergy, els.cEnergyP, h.energy); setBar(els.cSocial, els.cSocialP, h.social); setBar(els.cHealth, els.cHealthP, h.health);
+  els.cFamily.textContent = h.mother ? `Mother ${colony.nameOf(h.mother)} · Father ${colony.nameOf(h.father)}` : (h.adopted ? 'Adopted from the shelter' : 'A founding hamster');
+  els.cRecords.textContent = `Ran ${h.km.toFixed(2)} km on the wheel · hoarded ${h.hoarded} seeds · ${h.slides} slides · raised ${h.pups} pups`;
+  els.cCrown.classList.toggle('hidden', !(colony.hamsters.length && h === colony.hamsters.reduce((a, b) => (b.age > a.age ? b : a), colony.hamsters[0]) && h.age >= ELDER_AGE));
+}
+function updateHud() {
+  els.dayLabel.textContent = 'Day ' + (colony.day + 1);
+  const h = colony.hour; els.clock.textContent = `${pad2(Math.floor(h))}:${pad2(Math.floor((h % 1) * 60))}`; els.clockIcon.textContent = colony.isNight ? '🌙' : '☀️'; els.phase.textContent = PHASES(h);
+  setBar(els.foodBar, els.foodPct, colony.food / BOWL_MAX); setBar(els.waterBar, els.waterPct, colony.water / BOTTLE_MAX);
+  els.stashN.textContent = `${colony.stash} seed${colony.stash === 1 ? '' : 's'} hoarded by the nest`;
+  const pups = colony.hamsters.filter((x) => x.stage === 'pup').length, eld = colony.hamsters.filter((x) => x.stage === 'elder').length;
+  els.popN.textContent = colony.pop; els.popDetail.textContent = `${pups} pup${pups === 1 ? '' : 's'} · ${eld} elder${eld === 1 ? '' : 's'} · gen ${colony.stats.maxGen}`;
+  els.stBirths.textContent = colony.stats.births; els.stDeaths.textContent = colony.stats.deaths; els.stGen.textContent = colony.stats.maxGen; els.stMaxPop.textContent = colony.stats.maxPop;
+  els.stOldest.textContent = colony.stats.oldestAge ? `${colony.stats.oldestName} (${fmtAge(colony.stats.oldestAge)})` : '—'; els.stRun.textContent = colony.stats.bestKm ? `${colony.stats.bestName} (${colony.stats.bestKm.toFixed(2)} km)` : '—';
+  document.title = `Day ${colony.day + 1} · ${colony.pop} hamsters — Hamster Hollow`;
+  if (selected) updateCard(false);
+}
+
+/* ================================================================= camera */
+const cam = { theta: 0, elev: 0.62, dist: 13, distGoal: 13, target: new THREE.Vector3(0, 1.1, 0), tgt: new THREE.Vector3(0, 1.1, 0) };
+function updateCamera(rdt) {
+  const goal = selected && follow ? TMP1.set(selected.x, selected.y + 0.35, selected.z) : TMP1.set(0, 1.1, 0);
+  cam.tgt.lerp(goal, 1 - Math.exp(-5 * rdt)); cam.dist = damp(cam.dist, cam.distGoal, 5, rdt);
+  camera.position.set(cam.tgt.x + Math.sin(cam.theta) * Math.cos(cam.elev) * cam.dist, cam.tgt.y + Math.sin(cam.elev) * cam.dist, cam.tgt.z + Math.cos(cam.theta) * Math.cos(cam.elev) * cam.dist);
+  camera.position.y = Math.max(camera.position.y, 0.4); camera.lookAt(cam.tgt);
+}
+const raycaster = new THREE.Raycaster(), NDC = new THREE.Vector2();
+function pickAt(cx, cy) {
+  NDC.set((cx / innerWidth) * 2 - 1, -(cy / innerHeight) * 2 + 1); raycaster.setFromCamera(NDC, camera);
+  const hits = raycaster.intersectObjects(pickables, false);
+  return hits.length ? hits[0].object : null;
+}
+function handleClick(cx, cy) {
+  const o = pickAt(cx, cy); if (!o) return deselect();
+  if (o.userData.h) { const h = o.userData.h; if (!h.dead) select(h); else if (selected !== h) deselect(); return; }
+  if (o.userData.pick) { colony.refill(o.userData.pick); burst('sparkle', o.userData.pick === 'food' ? TMP1.set(L.bowl.x, 1, L.bowl.z) : TMP1.set(0.7, 2.2, -3.1), 14); }
+}
+
+/* ================================================================= input */
+const pointers = new Map(); let drag = null, pinchDist = 0;
+const canvas = renderer.domElement;
+canvas.addEventListener('pointerdown', (e) => { pointers.set(e.pointerId, { x: e.clientX, y: e.clientY }); canvas.setPointerCapture(e.pointerId); SFX.ensure(); if (pointers.size === 1) drag = { moved: 0 }; if (pointers.size === 2) { const [a, b] = [...pointers.values()]; pinchDist = Math.hypot(a.x - b.x, a.y - b.y); } });
+canvas.addEventListener('pointermove', (e) => {
+  const prev = pointers.get(e.pointerId); if (!prev) return; pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pointers.size === 1 && drag) { const dx = e.clientX - prev.x, dy = e.clientY - prev.y; drag.moved += Math.abs(dx) + Math.abs(dy); cam.theta -= dx * 0.006; cam.elev = clamp(cam.elev + dy * 0.006, 0.1, 1.5); }
+  else if (pointers.size === 2) { const [a, b] = [...pointers.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y); if (pinchDist > 0) cam.distGoal = clamp(cam.distGoal * (pinchDist / d), 2.5, 30); pinchDist = d; }
+});
+const endPointer = (e) => { pointers.delete(e.pointerId); if (drag && drag.moved < 6 && e.button === 0) handleClick(e.clientX, e.clientY); if (!pointers.size) drag = null; };
+canvas.addEventListener('pointerup', endPointer); canvas.addEventListener('pointercancel', (e) => pointers.delete(e.pointerId));
+canvas.addEventListener('wheel', (e) => { e.preventDefault(); cam.distGoal = clamp(cam.distGoal * Math.exp(e.deltaY * 0.0012), 2.5, 30); }, { passive: false });
+addEventListener('keydown', (e) => {
+  if (e.code === 'Space') { e.preventDefault(); togglePause(); }
+  else if (e.key === 'Escape') deselect();
+  else if (e.key.toLowerCase() === 'm') toggleSound();
+  else if (e.key.toLowerCase() === 'f' && selected) setFollow(!follow);
+});
+
+/* ================================================================ speeds */
+let speed = 1, lastSpeed = 1, paused = false;
+function setSpeed(s) {
+  if (s === 0) { if (!paused) lastSpeed = speed; paused = true; speed = 0; } else { paused = false; speed = s; }
+  for (const b of els.speedSeg.children) b.classList.toggle('on', !paused && Number(b.dataset.speed) === speed);
+  els.btnPause.classList.toggle('on', paused); els.btnPause.textContent = paused ? '▶' : '❚❚';
+}
+function togglePause() { setSpeed(paused ? lastSpeed : 0); SFX.click(); }
+function toggleSound() { SFX.on = !SFX.on; els.btnSound.textContent = SFX.on ? '🔊' : '🔇'; els.btnSound.classList.toggle('on', SFX.on); }
+els.speedSeg.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; setSpeed(Number(b.dataset.speed)); SFX.ensure(); SFX.click(); });
+els.btnPause.addEventListener('click', () => { SFX.ensure(); togglePause(); });
+els.btnSound.addEventListener('click', () => { SFX.ensure(); toggleSound(); });
+els.btnReset.addEventListener('click', () => {
+  if (els.btnReset.dataset.arm) { delete els.btnReset.dataset.arm; els.btnReset.textContent = '↻'; newColony(); return; }
+  els.btnReset.dataset.arm = '1'; els.btnReset.textContent = 'Sure?'; setTimeout(() => { delete els.btnReset.dataset.arm; els.btnReset.textContent = '↻'; }, 3000);
+});
+document.querySelectorAll('[data-refill]').forEach((b) => b.addEventListener('click', () => { SFX.ensure(); colony.refill(b.dataset.refill); }));
+els.achToggle.addEventListener('click', () => { renderAch(); els.achModal.classList.remove('hidden'); });
+els.achClose.addEventListener('click', () => els.achModal.classList.add('hidden'));
+els.achModal.addEventListener('click', (e) => { if (e.target === els.achModal) els.achModal.classList.add('hidden'); });
+els.btnClose.addEventListener('click', deselect);
+function setFollow(v) { follow = v; els.btnFollow.classList.toggle('on', follow); els.btnFollow.textContent = follow ? '📷 Following — tap for a free camera' : '📷 Free camera — tap to follow'; }
+els.btnFollow.addEventListener('click', () => setFollow(!follow));
+document.querySelectorAll('.panel').forEach((p) => p.addEventListener('pointerdown', (e) => e.stopPropagation()));
+
+/* ============================================================== save/load */
+function serialize() {
+  return { v: 2, savedAt: Date.now(), speed: paused ? lastSpeed : speed, time: colony.time, nextId: colony.nextId, food: colony.food, water: colony.water, stash: colony.stash, stats: colony.stats, achievements: colony.achievements, nameCounts: colony.nameCounts, graveyard: colony.graveyard.slice(-200), lastKeeperDay: colony.lastKeeperDay,
+    hamsters: colony.hamsters.map((h) => ({ id: h.id, name: h.name, sex: h.sex, gen: h.gen, mother: h.mother, father: h.father, born: h.born, lifespan: h.lifespan, coat: h.coat, pattern: h.pattern, trait: h.trait, sizeVar: h.sizeVar, food: h.food, water: h.water, energy: h.energy, social: h.social, fun: h.fun, health: h.health, x: h.x, z: h.z, dir: h.dir, pregnant: h.pregnant, litter: h.litter, mateId: h.mateId, recover: h.recover, km: h.km, hoarded: h.hoarded, pups: h.pups, slides: h.slides, hoardDrive: h.hoardDrive, adopted: h.adopted })) };
+}
+function saveGame() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(serialize())); } catch (e) { /* storage unavailable */ } }
+let colony, pending = 0;
+function restore(s) {
+  colony = new Colony(); colony.time = s.time; colony.nextId = s.nextId; colony.food = clamp(s.food, 0, BOWL_MAX); colony.water = clamp(s.water, 0, BOTTLE_MAX); colony.stash = s.stash; Object.assign(colony.stats, s.stats); colony.achievements = s.achievements || {}; colony.nameCounts = s.nameCounts || {}; colony.graveyard = s.graveyard || []; colony.lastKeeperDay = s.lastKeeperDay ?? -1;
+  for (const o of s.hamsters) { const h = colony.spawn(o); h.enter('idle', rnd(0.5, 2)); }
+  wireEvents();
+  return s;
+}
+function newColony() {
+  for (const h of colony.hamsters) h.view.dispose(); for (const c of colony.corpses) c.view.dispose(); selected = null; deselect();
+  for (const s of EAT_SLOTS) s.user = null; for (const n of L.nests) n.user = null;
+  pending = 0; catchup = false; awaySummary = null;
+  colony = new Colony(); colony.found(); wireEvents(); colony.log('A new colony begins.', 'info'); saveGame();
+}
+function wireEvents() {
+  colony.onEvent = (type, d) => {
+    if (type === 'log') { renderFeed(); return; }
+    if (type === 'ach') { if (!catchup) { toast('ach', ACH[d.id]); SFX.ach(); } else if (awaySummary) awaySummary.ach = (awaySummary.ach || 0) + 1; renderAch(); return; }
+    if (catchup) return;
+    if (type === 'birth') { toast('birth', `${d.m.name} had ${d.n} ${d.n === 1 ? 'pup' : 'pups'}: ${d.names.join(', ')}`); SFX.birth(); burst('sparkle', TMP1.set(d.m.x, d.m.y + 0.6, d.m.z), 10); }
+    if (type === 'death') { toast('death', `${d.h.name} passed away (${d.cause}, ${fmtAge(d.h.age)})`); SFX.death(); burst('spirit', TMP1.set(d.h.x, d.h.y + 0.4, d.h.z), 3); }
+    if (type === 'rescue') { toast('rescue', `The keeper brought home ${d.h.name}`, 5000); SFX.click(); }
+  };
+}
+
+/* ============================================================== main loop */
+let lastT = performance.now(), lastWall = Date.now(), wheelAngle = 0, moundS = 1, lastHud = 0, lagWarn = 0;
+function runSim(budget) {
+  const t0 = performance.now(); let advanced = 0;
+  while (pending > 1e-6 && performance.now() - t0 < budget) {
+    if (catchup && pending > 3) { const h = Math.min(2, pending); colony.step(h); pending -= h; advanced += h; }
+    else { catchup = false; const h = Math.min(0.05, pending); colony.step(h); pending -= h; advanced += h; }
+  }
+  if (!catchup && pending > 0.2) { pending = 0; if (performance.now() - lagWarn > 60000) { lagWarn = performance.now(); console.warn('Simulation is lagging; dropped time to keep up.'); } }
+  return advanced;
+}
+function onAway(gapSec) {
+  if (gapSec > 20) awaySummary = { gap: gapSec, born: colony.stats.births, died: colony.stats.deaths, day: colony.day, ach: 0 };
+}
+function frame() {
+  requestAnimationFrame(frame);
+  frameCount++;
+  const now = performance.now(), wall = Date.now();
+  const rdt = Math.min((now - lastT) / 1000, 0.1); lastT = now;
+  const gap = (wall - lastWall) / 1000; lastWall = wall;
+  if (speed > 0) { if (gap > 1.5) { pending += gap * speed; catchup = true; onAway(gap); } else pending += rdt * speed; }
+  const advanced = runSim(catchup ? 25 : 8);
+  wheelAngle -= colony.wheelOmega * advanced;
+  updateVisuals(rdt, advanced, now / 1000);
+  updateCamera(rdt);
+  hudT += rdt; if (hudT > 0.12) { hudT = 0; updateHud(); }
+  els.catchup.classList.toggle('hidden', !(catchup && pending > 5));
+  if (catchup && pending > 5) els.catchupText.textContent = `Catching up… Day ${colony.day + 1}, ${Math.round(pending)}s to go`;
+  if (!catchup && awaySummary) { const s = awaySummary; awaySummary = null; toast('info', `Welcome back! Away ${fmtDur(s.gap)}: ${colony.stats.births - s.born} born, ${colony.stats.deaths - s.died} died, now Day ${colony.day + 1}${s.ach ? `, ${s.ach} new trophies` : ''}`, 7000); }
+  renderer.render(scene, camera);
+}
+function updateVisuals(rdt, advanced, now) {
+  for (const h of colony.hamsters) h.view.update(rdt, now);
+  for (const c of colony.corpses) { c.view.update(rdt, now); if (c.view.fadeDone) colony.removeCorpse(c); }
+  // eldest crown
+  let eldest = null; for (const h of colony.hamsters) if (h.age >= ELDER_AGE && (!eldest || h.age > eldest.age)) eldest = h;
+  for (const h of colony.hamsters) h.view.crown.visible = h === eldest;
+  // wheel, bowl, bottle, stash, house
+  spinner.rotation.z = wheelAngle;
+  const foodT = clamp(colony.food / BOWL_MAX, 0, 1), waterT = clamp(colony.water / BOTTLE_MAX, 0, 1);
+  moundS = damp(moundS, colony.food > 0.5 ? 0.3 + 0.7 * foodT : 0.05, 4, rdt);
+  mound.scale.set(moundS, moundS * 0.55, moundS); mound.visible = colony.food > 0.5;
+  for (let i = 0; i < kibbles.length; i++) kibbles[i].visible = i / kibbles.length < foodT;
+  waterMesh.scale.y = Math.max(0.001, 1.58 * waterT); waterMesh.position.y = 1.42 + (1.58 * waterT) / 2;
+  for (let i = 0; i < stashSeeds.length; i++) stashSeeds[i].visible = i < colony.stash;
+  const anyInside = colony.hamsters.some((h) => h.inside);
+  roof.position.y = damp(roof.position.y, anyInside ? 2.35 : 1.3, 4, rdt);
+  windowMat.emissiveIntensity = damp(windowMat.emissiveIntensity, anyInside && colony.isNight ? 0.9 : 0, 3, rdt);
+  if (colony.fx.food > 0) { particles.emit('sparkle', TMP1.set(L.bowl.x + rnd(-0.5, 0.5), 0.9, L.bowl.z + rnd(-0.5, 0.5))); }
+  if (colony.fx.water > 0) { particles.emit('bubble', TMP1.set(0.7 + rnd(-0.15, 0.15), 1.6 + rnd(0, 1.2), -3.12)); }
+  particles.update(rdt);
+  updateSky();
+}
+function updateSky() {
+  const hour = colony.hour; const dayT = clamp((hour - 6) / 12, 0, 1); const elev = hour >= 6 && hour <= 18 ? Math.sin(dayT * Math.PI) : 0;
+  const dayF = smoothstep(elev / 0.28); const twi = elev > 0 && elev < 0.25 ? Math.sin((elev / 0.25) * Math.PI) : 0;
+  sun.intensity = dayF * 2.4; sun.color.copy(C_SUN_LOW).lerp(C_SUN_HIGH, clamp(elev * 2.5, 0, 1));
+  sun.position.set(Math.cos(dayT * Math.PI) * 9, 2.5 + elev * 11, 7.5);
+  moon.intensity = (1 - dayF) * 1.4; hemi.intensity = 0.5 + dayF * 0.32;
+  hemi.color.copy(C_NIGHT_SKY).lerp(C_DAY_SKY, dayF); hemi.groundColor.copy(C_NIGHT_GROUND).lerp(C_DAY_GROUND, dayF);
+  lamp.intensity = (1 - dayF) * 26; lanternMat.emissiveIntensity = 0.25 + (1 - dayF) * 1.4;
+  skyMat.uniforms.top.value.copy(C_NIGHT_TOP).lerp(C_DAY_TOP, dayF); skyMat.uniforms.bottom.value.copy(C_NIGHT_BOTTOM).lerp(C_DAY_BOTTOM, dayF).lerp(C_DUSK, twi * 0.55);
+  scene.fog.color.copy(skyMat.uniforms.bottom.value);
+  stars.material.opacity = (1 - dayF) * 0.9; sunSprite.position.copy(sun.position).multiplyScalar(6); sunSprite.material.opacity = dayF; sunSprite.visible = dayF > 0.02;
+  moonSprite.material.opacity = 1 - dayF;
+}
+const C_SUN_LOW = new THREE.Color(0xffa060), C_SUN_HIGH = new THREE.Color(0xfff4e0), C_NIGHT_SKY = new THREE.Color(0x6a7ab8), C_DAY_SKY = new THREE.Color(0xbfe3ff), C_NIGHT_GROUND = new THREE.Color(0x2e2a3a), C_DAY_GROUND = new THREE.Color(0x6b4b35);
+const C_NIGHT_TOP = new THREE.Color(0x121a36), C_NIGHT_BOTTOM = new THREE.Color(0x34304a), C_DAY_TOP = new THREE.Color(0x6fb9ea), C_DAY_BOTTOM = new THREE.Color(0xe9dcc4), C_DUSK = new THREE.Color(0xf08a5d);
+
+/* ============================================================== background ticking (worker timer keeps the sim running while the tab is hidden) */
+let worker = null, hiddenTick = 0;
+function ensureWorker() {
+  if (worker) return true;
+  try { const src = "let id=null;onmessage=e=>{if(e.data==='start'){clearInterval(id);id=setInterval(()=>postMessage(1),500)}else{clearInterval(id);id=null}}"; worker = new Worker(URL.createObjectURL(new Blob([src], { type: 'application/javascript' }))); worker.onmessage = () => tickHidden(); } catch (e) { worker = null; }
+  return !!worker;
+}
+function tickHidden() {
+  if (document.visibilityState !== 'hidden') return;
+  hiddenTick++;
+  const wall = Date.now(); const gap = (wall - lastWall) / 1000; lastWall = wall;
+  if (speed > 0 && gap > 0 && gap < 60) pending += gap * speed; else if (gap >= 60) { pending += gap * speed; catchup = true; onAway(gap); }
+  runSim(20);
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) { saveGame(); ensureWorker() && worker.postMessage('start'); } else { worker && worker.postMessage('stop'); lastWall = Date.now(); lastT = performance.now(); } });
+addEventListener('pagehide', saveGame); setInterval(saveGame, 30000);
+// insurance for an unattended sim: if the frame loop ever stops while the tab is visible, start it again
+let frameCount = 0, lastCount = 0;
+setInterval(() => { if (!document.hidden && frameCount === lastCount) { console.warn('Frame loop stalled — restarting it.'); requestAnimationFrame(frame); } lastCount = frameCount; }, 2000);
+
+/* ==================================================================== boot */
+const params = new URLSearchParams(location.search);
+buildWorld();
+let restored = null;
+if (!params.has('fresh')) { try { const raw = localStorage.getItem(SAVE_KEY); if (raw) { const s = JSON.parse(raw); if (s && s.v === 2 && Array.isArray(s.hamsters)) restored = restore(s); } } catch (e) { restored = null; } }
+if (!restored) { colony = new Colony(); colony.found(); wireEvents(); }
+else {
+  const away = ((Date.now() - restored.savedAt) / 1000) * (restored.speed || 1);
+  if (away > 60) { pending = Math.min(away, 60 * DAY); catchup = true; onAway((Date.now() - restored.savedAt) / 1000); }
+}
+if (params.has('speed')) { const s = Number(params.get('speed')); if ([0.5, 1, 2, 4].includes(s)) setSpeed(s); } else if (restored) setSpeed(restored.speed || 1);
+renderFeed(); renderAch(); updateHud();
+els.loading.classList.add('hidden');
+setTimeout(() => els.hint.classList.add('fade'), 18000);
+requestAnimationFrame(frame);
+window.__hollow = { get colony() { return colony; }, setSpeed, select, deselect, get speed() { return speed; }, get pending() { return pending; }, get catchup() { return catchup; }, get cam() { return cam; }, get selected() { return selected; }, get workerOk() { return !!worker; }, get hiddenTicks() { return hiddenTick; },
+  screenOf(id) { const h = colony.hamsters.find((x) => x.id === id) || colony.corpses.find((x) => x.id === id); if (!h) return null; const v = new THREE.Vector3(h.x, h.y + 0.4, h.z).project(camera); return { x: ((v.x + 1) / 2) * innerWidth, y: ((1 - v.y) / 2) * innerHeight }; },
+  fastForward(gameSeconds) { pending += gameSeconds; catchup = true; }, save: saveGame };
+</script>
+</body>
+</html>
