@@ -2,6 +2,8 @@
 
 [Играть и скачать результаты (RU)](https://kostikoneuro.github.io/glm-5-4-solo/?lang=ru) · [Play the results (EN)](https://kostikoneuro.github.io/glm-5-4-solo/?lang=en)
 
+[Смотреть ролик на YouTube](https://youtu.be/w8xKKYpwIcE) · [Watch the video (in Russian)](https://youtu.be/w8xKKYpwIcE)
+
 GLM-5.4 (Zhipu) в родном ZCode на максимальных размышлениях: пять заданий, по одному промпту, без правок. Моя оценка 46/50.
 
 | # | Тест / Test | Время | Токены | По API GLM-5.3, оценка | Оценка |
